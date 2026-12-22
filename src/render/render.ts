@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 import {
-  BALLOON_SCREEN_X, CLOUD_CIRCLES, CLOUD_CORNER, CLOUD_H, CLOUD_HALF_W, FIELD_H, GATE_WIDTH, LEVEL_BANNER_SECONDS,
-  LEVEL_SECONDS, MIN_VIEW_W, OVER_LOCK_SECONDS, ROUND_SECONDS, STAR_R,
+  CLOUD_CIRCLES, CLOUD_CORNER, CLOUD_H, CLOUD_HALF_W, FIELD_H, GATE_WIDTH, LEVEL_BANNER_SECONDS,
+  LEVEL_SECONDS, OVER_LOCK_SECONDS, ROUND_SECONDS, STAR_R,
 } from '../game/config';
 import type { Cloud, Rect } from '../game/course';
 import { gateTally, type Balloon, type GameState } from '../game/state';
+import { layout, MIN_FONT, type Layout } from './layout';
 
 export interface RenderOptions {
   readonly dpr: number;
@@ -21,6 +22,7 @@ interface View {
   readonly w: number;
   readonly h: number;
   readonly camX: number;
+  readonly bx: number;
 }
 
 const SKY_TOP = '#8fd3ff';
@@ -34,10 +36,10 @@ const CLOUD_OUTLINE = '#4a5a70';
 const CLOUD_EDGE = 0.6;
 const STAR = '#ffd23f';
 const TEXT = '#0b1b33';
-const MIN_FONT = 14;
+const PANEL = '#0b1b33';
 const BALL_DRAW_R = 5;
 
-const sx = (v: View, wx: number): number => BALLOON_SCREEN_X * v.s + (wx - v.camX) * v.s;
+const sx = (v: View, wx: number): number => v.bx * v.s + (wx - v.camX) * v.s;
 const sy = (v: View, y: number): number => v.oy + y * v.s;
 
 function drawSky(ctx: CanvasRenderingContext2D, v: View): void {
@@ -114,7 +116,7 @@ function drawStar(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: numb
 }
 
 function drawBalloon(ctx: CanvasRenderingContext2D, v: View, b: Balloon, held: boolean): void {
-  const cx = BALLOON_SCREEN_X * v.s;
+  const cx = v.bx * v.s;
   const cy = sy(v, b.y);
   const r = BALL_DRAW_R * v.s;
   ctx.save();
@@ -151,16 +153,39 @@ function drawBalloon(ctx: CanvasRenderingContext2D, v: View, b: Balloon, held: b
   ctx.restore();
 }
 
-function drawText(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, size: number, align: CanvasTextAlign, baseline: CanvasTextBaseline = 'top'): void {
+function drawText(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, size: number, align: CanvasTextAlign, baseline: CanvasTextBaseline = 'top', fill = TEXT, stroke = '#ffffff'): void {
   ctx.font = `bold ${Math.max(MIN_FONT, size)}px system-ui, sans-serif`;
   ctx.textAlign = align;
   ctx.textBaseline = baseline;
   ctx.lineJoin = 'round';
   ctx.lineWidth = Math.max(3, size / 5);
-  ctx.strokeStyle = '#ffffff';
+  ctx.strokeStyle = stroke;
   ctx.strokeText(text, x, y);
-  ctx.fillStyle = TEXT;
+  ctx.fillStyle = fill;
   ctx.fillText(text, x, y);
+}
+
+function drawHud(ctx: CanvasRenderingContext2D, state: GameState, lay: Layout, w: number): void {
+  const first = state.balloons[0];
+  const size = lay.hudSize;
+  const portrait = lay.portrait;
+  if (portrait) {
+    ctx.fillStyle = PANEL;
+    ctx.fillRect(0, 0, w, lay.panelH);
+  }
+  if (first !== undefined && state.phase !== 'title') {
+    const pad = portrait ? Math.max(10, (lay.panelH - size * 2.2) / 2) : 10;
+    const fill = portrait ? '#ffffff' : TEXT;
+    const stroke = portrait ? PANEL : '#ffffff';
+    drawText(ctx, `${first.score}`, 12, pad, size, 'left', 'top', fill, stroke);
+    drawText(ctx, `×${first.mult}`, 12, pad + size * 1.2, size * 0.8, 'left', 'top', fill, stroke);
+    const left = state.phase === 'playing' ? Math.ceil(ROUND_SECONDS - state.t) : state.phase === 'ready' ? ROUND_SECONDS : 0;
+    drawText(ctx, `${Math.max(0, left)}`, w - 12, pad, size, 'right', 'top', fill, stroke);
+  }
+  if (portrait && (state.phase === 'ready' || state.phase === 'playing')) {
+    const gs = Math.max(MIN_FONT, Math.min(lay.groundH * 0.2, w * 0.07));
+    drawText(ctx, 'Hold here to rise', w / 2, lay.groundTop + lay.groundH / 2, gs, 'center', 'middle', '#ffffff', GROUND);
+  }
 }
 
 function drawOverlay(ctx: CanvasRenderingContext2D, v: View, state: GameState, o: RenderOptions): void {
@@ -199,9 +224,10 @@ function drawOverlay(ctx: CanvasRenderingContext2D, v: View, state: GameState, o
 
 /** Draws the whole frame; w and h are CSS pixels. */
 export function render(ctx: CanvasRenderingContext2D, state: GameState, w: number, h: number, held: boolean, o: RenderOptions): void {
-  const s = Math.min(h / FIELD_H, w / MIN_VIEW_W);
+  const lay = layout(w, h);
+  const s = lay.s;
   const camX = state.phase === 'title' ? o.time * 20 : state.x;
-  const v: View = { s, oy: (h - FIELD_H * s) / 2, w, h, camX };
+  const v: View = { s, oy: lay.oy, w, h, camX, bx: lay.balloonX };
   ctx.setTransform(o.dpr, 0, 0, o.dpr, 0, 0);
   drawSky(ctx, v);
   drawSkyline(ctx, v);
@@ -228,12 +254,6 @@ export function render(ctx: CanvasRenderingContext2D, state: GameState, w: numbe
   }
   const first = state.balloons[0];
   if (first !== undefined) drawBalloon(ctx, v, first, held && state.phase === 'playing');
-  const size = Math.max(MIN_FONT, 4 * s);
-  if (first !== undefined && state.phase !== 'title') {
-    drawText(ctx, `${first.score}`, 12, 10, size, 'left');
-    drawText(ctx, `×${first.mult}`, 12, 10 + size * 1.2, size * 0.8, 'left');
-    const left = state.phase === 'playing' ? Math.ceil(ROUND_SECONDS - state.t) : state.phase === 'ready' ? ROUND_SECONDS : 0;
-    drawText(ctx, `${Math.max(0, left)}`, w - 12, 10, size, 'right');
-  }
+  drawHud(ctx, state, lay, w);
   drawOverlay(ctx, v, state, o);
 }

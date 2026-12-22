@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 import {
-  BALLOON_R, CLOUD_CIRCLES, CLOUD_H, CLOUD_HALF_W, FIELD_H, GATE_POINTS, GATE_WIDTH, INVULNERABLE_SECONDS, LEVELS, LEVEL_SECONDS, LIFT, MULT_MAX, OVER_LOCK_SECONDS,
+  BALLOON_R, CLOUD_CIRCLES, CLOUD_H, CLOUD_HALF_W, FIELD_H, GATE_POINTS, INVULNERABLE_SECONDS, LEVELS, LEVEL_SECONDS, LIFT, MULT_MAX, OVER_LOCK_SECONDS, OVER_QUIET_SECONDS,
   OVER_TO_TITLE_SECONDS, READY_SECONDS, ROUND_SECONDS, SINK, SPEED_END, SPEED_START, STAR_POINTS, STAR_R,
   START_X, STREAK_FOR_MULT, VMAX,
 } from './config';
-import { generateCourse, type Cloud, type Course, type Rect } from './course';
+import { generateCourse, type Cloud, type Course, type Gate, type Rect } from './course';
 import { createBalloon, type Balloon, type GameState, type StepInput } from './state';
 
 const EPS = 1e-9;
@@ -79,7 +79,7 @@ function flyBalloon(b: Balloon, held: boolean, course: Course, x: number, dt: nu
       hit();
     }
   });
-  while (nextGate < gates.length && x - BALLOON_R > (gates[nextGate] as { x: number }).x + GATE_WIDTH) {
+  while (nextGate < gates.length && x - BALLOON_R > (gates[nextGate] as Gate).cloud.cx + CLOUD_HALF_W) {
     if (hitGates[nextGate] !== true) {
       score += GATE_POINTS * mult;
       cleanGates += 1;
@@ -121,7 +121,7 @@ export function step(state: GameState, input: StepInput, dt: number): GameState 
       const t = state.t + dt;
       const idle = pressed ? 0 : state.idle + dt;
       if (idle >= OVER_TO_TITLE_SECONDS - EPS) return { ...state, phase: 'title', t: 0, idle: 0 };
-      if (pressed && state.t >= OVER_LOCK_SECONDS - EPS) return startRound(state);
+      if (pressed && state.t >= OVER_LOCK_SECONDS - EPS && state.idle >= OVER_QUIET_SECONDS - EPS) return startRound(state);
       return { ...state, t, idle };
     }
   }
