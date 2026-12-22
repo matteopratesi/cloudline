@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { soundEvents } from './audio/events';
+import { boothEvent, menuAbandoned, nextMenuIdle, resetsOptions } from './booth';
+import { advanceDemo, createDemo, demoBoardKind, stopDemo, type Demo } from './demo';
 import { createSound } from './audio/synth';
 import { createButton } from './input/button';
 import { INITIAL_HOLD, updateHold, type HoldState } from './input/hold';
@@ -15,7 +17,7 @@ import { render } from './render/render';
 import { themeFor } from './render/theme';
 import { createNameDialog } from './ui/nameDialog';
 import { createOptionsMenu } from './ui/optionsMenu';
-import { candidatePlace, nextEntrant, topToday } from './scores/board';
+import { candidatePlace, nextEntrant, topAllTime, topToday } from './scores/board';
 import { pickNicknames } from './scores/nicknames';
 import { createScoreId, localDay, lowestSpeed, type Score } from './scores/score';
 import { loadScores, recordScore } from './scores/store';
@@ -31,12 +33,15 @@ const ctx = canvas.getContext('2d') as CanvasRenderingContext2D;
 const button = createButton(canvas);
 const touch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 
-const seedParam = new URLSearchParams(location.search).get('seed');
+const params = new URLSearchParams(location.search);
+const booth = params.get('booth') === '1';
+const seedParam = params.get('seed');
 const fixedSeed = seedParam !== null && /^-?\d+$/.test(seedParam) ? Number(seedParam) >>> 0 : null;
 const pickSeed = (): number => fixedSeed ?? Math.floor(Math.random() * 0x100000000);
 
 const storage = browserStorage();
-let options: Options = loadOptions(storage, initialOptions(systemPreferences()));
+/** Booth mode starts from the system values and never reads or writes the options of the browser. */
+let options: Options = booth ? initialOptions(systemPreferences()) : loadOptions(storage, initialOptions(systemPreferences()));
 const sound = createSound();
 sound.setOn(options.sound);
 const unlock = (): void => sound.unlock();
@@ -45,7 +50,7 @@ function change(next: Options): void {
   sound.setOn(next.sound);
   if (next.control !== options.control) switchHeld = [false, false];
   options = next;
-  saveOptions(storage, options);
+  if (!booth) saveOptions(storage, options);
 }
 
 let players: Players = 1;
@@ -70,6 +75,11 @@ let hold: HoldState = INITIAL_HOLD;
 let startPending = false;
 /** Seconds of "Get ready" left after the menu closed in the middle of a round. */
 let resume = 0;
+let demo: Demo = createDemo();
+let demoHeld = false;
+/** Seconds the open menu has gone without input (booth mode). */
+let menuIdle = 0;
+let menuActive = false;
 
 const naming = createNameDialog({
   onOpen: () => {
@@ -138,8 +148,15 @@ const menu = createOptionsMenu({
   ],
   onScan: () => sound.play('focus'),
   blocked: () => naming.isOpen(),
+  onActivity: () => {
+    menuActive = true;
+  },
   onOpen: () => {
     button.takePressed();
+    menuIdle = 0;
+    menuActive = false;
+    if (demo.stage !== 'idle') state = createState(nextSeed, players);
+    demo = stopDemo();
   },
   onClose: () => {
     button.reset();
@@ -150,9 +167,33 @@ const menu = createOptionsMenu({
   },
 });
 
+/** Booth: options back to the system values, one player, title. */
+function resetBooth(): void {
+  options = initialOptions(systemPreferences());
+  sound.setOn(options.sound);
+  players = 1;
+  button.setPlayers(1);
+  switchHeld = [false, false];
+  state = createState(nextSeed, 1);
+  hold = INITIAL_HOLD;
+  startPending = false;
+  resume = 0;
+  menu.refresh();
+}
+
 function bestToday(): number {
   return topToday(scores, localDay(Date.now()), 1)[0]?.score ?? 0;
 }
+
+function demoBoard(): { readonly title: string; readonly rows: readonly Score[] } | null {
+  if (demo.stage !== 'board' || demo.board === null) return null;
+  return demo.board === 'today'
+    ? { title: "Today's best", rows: topToday(scores, localDay(Date.now())) }
+    : { title: 'Best of all time', rows: topAllTime(scores) };
+}
+
+const noContextMenu = (e: Event): void => e.preventDefault();
+if (booth) window.addEventListener('contextmenu', noContextMenu);
 
 function resize(): void {
   dpr = window.devicePixelRatio || 1;
@@ -167,12 +208,37 @@ resize();
 window.addEventListener('resize', resize);
 
 function heldNow(): boolean[] {
+  if (demo.stage === 'round') return [demoHeld];
   return options.control === 'switch' ? switchHeld.slice(0, players) : button.held();
 }
 
 function advance(): void {
-  const prev = state;
   const raw = button.takePressCounts();
+  const frameDemo = advanceDemo(demo, state, { down: raw.some((n) => n > 0) || button.isHeld() }, STEP_SECONDS, {
+    seed: nextSeed, players, board: demoBoardKind(scores, localDay(Date.now())),
+  });
+  demo = frameDemo.demo;
+  if (frameDemo.started) {
+    if (resetsOptions(booth, 'demo-start')) resetBooth();
+    nextSeed = pickSeed();
+    state = frameDemo.state;
+    return;
+  }
+  if (frameDemo.ended !== null) {
+    nextSeed = pickSeed();
+    state = frameDemo.state;
+    hold = INITIAL_HOLD;
+    startPending = false;
+    return;
+  }
+  if (demo.stage === 'round') {
+    demoHeld = frameDemo.held[0] === true;
+    state = step({ ...state, nextSeed }, { held: frameDemo.held, pressed: [false] }, STEP_SECONDS);
+    return;
+  }
+  if (demo.stage === 'board') return;
+  if (demo.locked) raw.fill(0);
+  const prev = state;
   let pressed = raw.some((n) => n > 0);
   if (state.phase === 'title') {
     pressed = startPending;
@@ -191,6 +257,8 @@ function advance(): void {
     fresh = new Set();
   } else if (prev.phase === 'ready' || prev.phase === 'playing') roundSpeed = lowestSpeed(roundSpeed, options.speed);
   if (state.phase === 'over' && !namingDone && restartReady(state.t, state.idle)) askNames();
+  const event = boothEvent(prev.phase, state.phase);
+  if (event !== null && resetsOptions(booth, event)) resetBooth();
 }
 
 function frame(now: number): void {
@@ -198,8 +266,18 @@ function frame(now: number): void {
   last = now;
   button.poll();
   if (menu.isOpen()) {
-    if (button.takePressed()) menu.press();
+    const active = button.takePressed();
+    if (active) menu.press();
     accumulator = 0;
+    if (booth) {
+      menuIdle = nextMenuIdle(menuIdle, dt, active || menuActive);
+      menuActive = false;
+      if (menuAbandoned(menuIdle)) {
+        menu.close();
+        demo = createDemo();
+        if (resetsOptions(booth, 'menu-abandoned')) resetBooth();
+      }
+    }
   } else if (naming.isOpen()) {
     if (button.takePressed()) naming.press();
     accumulator = 0;
@@ -208,7 +286,11 @@ function frame(now: number): void {
     accumulator = 0;
     button.takePressed();
   } else {
-    if (state.phase === 'title') {
+    if (demo.locked) {
+      button.takePressed();
+      hold = INITIAL_HOLD;
+      startPending = false;
+    } else if (state.phase === 'title') {
       const r = updateHold(hold, button.isHeld(), Math.min(dt, MAX_HOLD_DT), button.takePressed());
       hold = r.state;
       if (r.action === 'start') startPending = true;
@@ -228,7 +310,7 @@ function frame(now: number): void {
   }
   render(ctx, state, width, height, heldNow(), {
     dpr, touch, time: now / 1000, best: bestToday(), board: topToday(scores, localDay(Date.now())), fresh, theme: themeFor(options.contrast), reducedMotion: options.reducedMotion,
-    getReady: resume > 0, control: options.control, naming: naming.isOpen(),
+    getReady: resume > 0, control: options.control, naming: naming.isOpen(), demo: demo.stage === 'round', demoBoard: demoBoard(),
   });
   frameId = requestAnimationFrame(frame);
 }
@@ -241,6 +323,7 @@ function dispose(): void {
   naming.dispose();
   for (const type of ['keydown', 'pointerdown', 'pointerup']) window.removeEventListener(type, unlock, true);
   window.removeEventListener('resize', resize);
+  window.removeEventListener('contextmenu', noContextMenu);
 }
 
 if (import.meta.hot) {

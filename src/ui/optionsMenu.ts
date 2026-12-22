@@ -8,6 +8,8 @@ export interface OptionsMenuConfig {
   readonly items: readonly MenuItem[];
   readonly onOpen: () => void;
   readonly onClose: () => void;
+  /** The visitor did something in the open menu. */
+  readonly onActivity?: () => void;
   /** The scan moved the focus on its own. */
   readonly onScan?: () => void;
   /** Another panel is open: the menu stays closed. */
@@ -98,6 +100,7 @@ export function createOptionsMenu(config: OptionsMenuConfig): OptionsMenu {
       return;
     }
     if (!isOpen) return;
+    config.onActivity?.();
     e.stopImmediatePropagation();
     if (scan.isScanning() && (countsAsButton(e.key) || e.key === 'Tab')) {
       e.preventDefault();
@@ -105,6 +108,7 @@ export function createOptionsMenu(config: OptionsMenuConfig): OptionsMenu {
     }
   };
   const onPointerDown = (e: PointerEvent): void => {
+    config.onActivity?.();
     scan.pointerDown(e);
   };
   const onCancel = (e: Event): void => e.preventDefault();

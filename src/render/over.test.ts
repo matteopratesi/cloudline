@@ -32,7 +32,7 @@ const rows: Score[] = Array.from({ length: 10 }, (_, i) => ({
 function options(over: Partial<RenderOptions> = {}): RenderOptions {
   return {
     dpr: 1, touch: false, time: 0, best: 1250, board: rows, fresh: new Set(['r0', 'r3']), theme: themeFor(false),
-    reducedMotion: false, getReady: false, control: 'hold', naming: false, ...over,
+    reducedMotion: false, getReady: false, control: 'hold', naming: false, demo: false, demoBoard: null, ...over,
   };
 }
 

@@ -9,6 +9,7 @@ import { restartReady } from '../game/step';
 import { gateTally, winnerOf, type Balloon, type GameState } from '../game/state';
 import { layout, MIN_FONT, type Layout } from './layout';
 import { formatPoints, TOP_SIZE } from '../scores/board';
+import { drawLeaderboard } from './leaderboard';
 import { drawRowColumns, measureColumns } from './rows';
 import type { Score } from '../scores/score';
 import type { Theme } from './theme';
@@ -33,6 +34,10 @@ export interface RenderOptions {
   readonly control: Control;
   /** The name dialog is open over the score screen. */
   readonly naming: boolean;
+  /** A demo round is on: a fixed line replaces the level banner. */
+  readonly demo: boolean;
+  /** The leaderboard shown after a demo round. */
+  readonly demoBoard: { readonly title: string; readonly rows: readonly Score[] } | null;
 }
 
 interface View {
@@ -238,7 +243,7 @@ function drawBoxed(ctx: CanvasRenderingContext2D, text: string, x: number, y: nu
   ctx.fillText(text, x, y);
 }
 
-function drawHud(ctx: CanvasRenderingContext2D, state: GameState, lay: Layout, w: number, theme: Theme, control: Control): void {
+function drawHud(ctx: CanvasRenderingContext2D, state: GameState, lay: Layout, w: number, theme: Theme, control: Control, demo: boolean): void {
   const first = state.balloons[0];
   const second = state.balloons[1];
   const size = lay.hudSize;
@@ -265,7 +270,7 @@ function drawHud(ctx: CanvasRenderingContext2D, state: GameState, lay: Layout, w
       text(`${Math.max(0, left)}`, w - 12, pad, size, 'right');
     }
   }
-  if (portrait && (state.phase === 'ready' || state.phase === 'playing')) {
+  if (portrait && !demo && (state.phase === 'ready' || state.phase === 'playing')) {
     const gs = Math.max(MIN_FONT, Math.min(lay.groundH * 0.2, w * 0.07));
     const gy = lay.groundTop + lay.groundH / 2;
     if (second === undefined) {
@@ -379,6 +384,11 @@ function drawOverlay(ctx: CanvasRenderingContext2D, v: View, state: GameState, o
   const start = state.balloons.length > 1
     ? (o.touch ? '1: left side   2: right side' : '1: Space   2: Enter')
     : (o.touch ? 'Tap to play' : 'Press any button');
+  if (o.demoBoard !== null) {
+    const area = { top: v.portrait ? v.panelH + 8 : v.h * 0.04, bottomReserve: v.portrait ? 0 : 60, opaque: false };
+    drawLeaderboard(ctx, { title: o.demoBoard.title, rows: o.demoBoard.rows, fresh: new Set(), selected: null, hint: null, empty: '' }, v.w, v.h, area);
+    return;
+  }
   switch (state.phase) {
     case 'title':
       if (v.portrait) {
@@ -404,6 +414,7 @@ function drawOverlay(ctx: CanvasRenderingContext2D, v: View, state: GameState, o
       break;
     case 'playing':
       if (o.getReady) dt('Get ready', cx, cy - mid, big * 0.8, 'center', 'middle');
+      else if (o.demo) dt(o.touch ? 'Demo. Tap to play' : 'Demo. Press any button', cx, v.portrait ? v.oy + FIELD_H * v.s * 0.12 : v.h / 6, mid, 'center', 'middle');
       else if (state.t - (state.level - 1) * LEVEL_SECONDS < LEVEL_BANNER_SECONDS) {
         dt(`Level ${state.level}`, cx, v.portrait ? v.oy + FIELD_H * v.s * 0.12 : v.h / 6, big * 0.8, 'center', 'middle');
       }
@@ -444,6 +455,6 @@ export function render(ctx: CanvasRenderingContext2D, state: GameState, w: numbe
   }
   const many = state.balloons.length > 1;
   state.balloons.forEach((b, i) => drawBalloon(ctx, v, b, held[i] === true && state.phase === 'playing', i, many));
-  drawHud(ctx, state, lay, w, o.theme, o.control);
+  if (o.demoBoard === null) drawHud(ctx, state, lay, w, o.theme, o.control, o.demo);
   drawOverlay(ctx, v, state, o);
 }

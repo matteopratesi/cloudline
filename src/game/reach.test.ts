@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it } from 'vitest';
-import { BALLOON_R, GATE_WIDTH, PLAYER_GAP, START_Y } from './config';
+import { BALLOON_R, GATE_WIDTH } from './config';
+import { pilotHeld } from './pilot';
 import { createState, type GameState } from './state';
 import { step } from './step';
 
@@ -9,11 +10,7 @@ const DT = 1 / 60;
 function playRound(seed: number): { clean: number; total: number; reachable: number } {
   let s: GameState = step(createState(seed), { held: [false], pressed: [true] }, DT);
   while (s.phase !== 'over') {
-    const b = s.balloons[0]!;
-    const gate = s.course.gates.find((g) => g.x + GATE_WIDTH > s.x - BALLOON_R);
-    const target = gate?.center ?? START_Y;
-    const held = b.y - target + 0.3 * b.vy > 0;
-    s = step(s, { held: [held], pressed: [false] }, DT);
+    s = step(s, { held: [pilotHeld(s, 0)], pressed: [false] }, DT);
   }
   const end = s.x;
   const reachable = s.course.gates.filter((g) => g.x + GATE_WIDTH + BALLOON_R < end).length;
@@ -60,11 +57,7 @@ describe('two players', () => {
     for (let seed = 1; seed <= 20; seed++) {
       let s: GameState = step(createState(seed, 2), { held: [false, false], pressed: [true, false] }, DT);
       while (s.phase !== 'over') {
-        const held = s.balloons.map((b, i) => {
-          const bx = s.x - PLAYER_GAP * i;
-          const gate = s.course.gates.find((g) => g.x + GATE_WIDTH > bx - BALLOON_R);
-          return b.y - (gate?.center ?? START_Y) + 0.3 * b.vy > 0;
-        });
+        const held = s.balloons.map((_, i) => pilotHeld(s, i));
         s = step(s, { held, pressed: [false, false] }, DT);
       }
       s.balloons.forEach((b, i) => expect(b.nextGate, `seed ${seed} player ${i + 1}`).toBeGreaterThanOrEqual(40));
