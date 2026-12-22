@@ -64,6 +64,10 @@ export function createBoard(
     if (e.key === 'Escape') {
       selected = null;
     } else if ((e.key === 'Delete' || e.key === 'Backspace') && selected !== null) {
+      if (!listFor(kind).some((s) => s.id === selected)) {
+        selected = null;
+        return;
+      }
       e.preventDefault();
       const next = removeScore(storage, selected);
       if (next !== null) scores = next;
@@ -86,6 +90,7 @@ export function createBoard(
       }
       for (const [id, until] of highlights) if (clock() >= until) highlights.delete(id);
       shown = listFor(kind);
+      if (selected !== null && !shown.some((s) => s.id === selected)) selected = null;
       drawLeaderboard(c, {
         title: BOARD_TITLES[kind], rows: shown, fresh: new Set(highlights.keys()), selected,
         hint: editable ? BOARD_HINT : null, empty: BOARD_EMPTY,

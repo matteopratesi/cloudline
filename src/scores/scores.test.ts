@@ -5,7 +5,7 @@ import {
 } from './board';
 import { NICKNAMES, pickNicknames } from './nicknames';
 import { cleanName, isValidName, localDay, lowestSpeed, parseScore, type Score } from './score';
-import { MAX_SCORES, SCORES_KEY, loadScores, recordScore, saveScores, trimScores, type KeyValueStorage } from './store';
+import { MAX_SCORES, SCORES_KEY, createArchive, loadScores, saveScores, trimScores, type KeyValueStorage } from './store';
 
 const TODAY = '2026-12-19';
 let n = 0;
@@ -124,17 +124,64 @@ describe('store', () => {
     for (const s of topAllTime([...old, ...latest])) expect(ids.has(s.id)).toBe(true);
     for (const s of topToday([...old, ...latest], TODAY)) expect(ids.has(s.id)).toBe(true);
   });
-  it('a refused save keeps the board in memory', () => {
+  it('a refused save returns false', () => {
     const refusing: KeyValueStorage = { getItem: () => null, setItem: () => { throw new Error('full'); } };
     expect(saveScores(refusing, [make()])).toBe(false);
     const a = make({ score: 5 });
-    const list = recordScore(refusing, [], a);
-    expect(list).toEqual([a]);
-    expect(recordScore(null, list, make({ score: 9 })).map((s) => s.score)).toEqual([9, 5]);
+    const archive = createArchive(null);
+    expect(archive.add(a)).toEqual([a]);
+    expect(archive.add(make({ score: 9 })).map((s) => s.score)).toEqual([9, 5]);
+  });
+});
+
+describe('shared archive', () => {
+  it('a row removed from outside does not come back', () => {
+    const st = memory();
+    const archive = createArchive(st);
+    const a = make({ score: 10 });
+    const b = make({ score: 20 });
+    archive.add(a);
+    archive.add(b);
+    st.map.set(SCORES_KEY, JSON.stringify([b]));
+    const c = make({ score: 30 });
+    expect(archive.add(c).map((s) => s.id).sort()).toEqual([b.id, c.id].sort());
+    expect(loadScores(st).map((s) => s.id).sort()).toEqual([b.id, c.id].sort());
+  });
+  it('two windows on the same browser lose nothing', () => {
+    const st = memory();
+    const w1 = createArchive(st);
+    const w2 = createArchive(st);
+    const a = make({ score: 1 });
+    const b = make({ score: 2 });
+    w1.add(a);
+    w2.add(b);
+    expect(loadScores(st).map((s) => s.id).sort()).toEqual([a.id, b.id].sort());
+    expect(w1.read()).toHaveLength(2);
+  });
+  it('a refused write stays in memory, shows, and is retried', () => {
+    const map = new Map<string, string>();
+    let allow = false;
+    const st: KeyValueStorage = {
+      getItem: (k) => map.get(k) ?? null,
+      setItem: (k, v) => { if (!allow) throw new Error('no'); map.set(k, v); },
+    };
+    const archive = createArchive(st);
+    const a = make({ score: 5 });
+    const b = make({ score: 6 });
+    expect(archive.add(a)).toEqual([a]);
+    expect(archive.read()).toEqual([a]);
+    allow = true;
+    archive.add(b);
+    expect(loadScores(st).map((s) => s.id).sort()).toEqual([a.id, b.id].sort());
   });
 });
 
 describe('nicknames', () => {
+  it('24 used today still gives four when only the top 10 are excluded', () => {
+    const day = Array.from({ length: 24 }, (_, i) => make({ name: NICKNAMES[i] as string, score: 100 + i }));
+    const taken = topToday(day, TODAY).map((s) => s.name);
+    expect(pickNicknames(taken)).toHaveLength(4);
+  });
   it('four at random, none on the board today, no repeats', () => {
     const taken = NICKNAMES.slice(0, 20);
     for (let k = 0; k < 20; k++) {

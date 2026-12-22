@@ -23,7 +23,7 @@ import { createSoakPanel } from './ui/soakPanel';
 import { candidatePlace, nextEntrant, topAllTime, topToday } from './scores/board';
 import { pickNicknames } from './scores/nicknames';
 import { createScoreId, localDay, lowestSpeed, type Score } from './scores/score';
-import { loadScores, recordScore } from './scores/store';
+import { SCORES_KEY, createArchive } from './scores/store';
 import { restartReady } from './game/step';
 
 const STEP_SECONDS = 1 / 60;
@@ -66,7 +66,12 @@ let players: Players = 1;
 let nextSeed = pickSeed();
 let state: GameState = createState(nextSeed, players);
 const scoreStore = soak ? null : storage;
-let scores: Score[] = loadScores(scoreStore);
+const archive = createArchive(scoreStore);
+let scores: Score[] = archive.read();
+const onStorage = (e: StorageEvent): void => {
+  if (e.key === null || e.key === SCORES_KEY) scores = archive.read();
+};
+window.addEventListener('storage', onStorage);
 /** Lowest speed used from "Get ready" to the end of the round. */
 let roundSpeed = options.speed;
 /** The names of this score screen were asked (or nobody needed to give one). */
@@ -109,7 +114,7 @@ function askNames(): void {
       finishNaming(asked);
       return;
     }
-    const taken = topToday(scores, today, scores.length).map((s) => s.name);
+    const taken = topToday(scores, today).map((s) => s.name);
     const c = candidates[who.index];
     const b = balloons[who.index];
     if (c === undefined || b === undefined) return;
@@ -119,7 +124,7 @@ function askNames(): void {
       nicknames: pickNicknames(taken),
       onDone: (name) => {
         const entry: Score = { id: createScoreId(), name, score: b.score, gates: b.cleanGates, speed, day: today, at: Date.now() };
-        scores = recordScore(scoreStore, scores, entry);
+        scores = archive.add(entry);
         fresh.add(entry.id);
         next(who.index + 1);
       },
@@ -337,6 +342,7 @@ function dispose(): void {
   soakPanel?.dispose();
   for (const type of ['keydown', 'pointerdown', 'pointerup']) window.removeEventListener(type, unlock, true);
   window.removeEventListener('resize', resize);
+  window.removeEventListener('storage', onStorage);
   window.removeEventListener('contextmenu', noContextMenu);
 }
 

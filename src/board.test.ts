@@ -113,4 +113,22 @@ describe('leaderboard window', () => {
     expect(loadScores(edit.storage).map((s) => s.id).sort()).toEqual(['a', 'c']);
     expect(draw(edit.board, 5)).not.toContain('B');
   });
+
+  it('drops the pick when the row leaves the list', () => {
+    const storage = memory([make('a', 300), make('b', 200)]);
+    const { target, fire } = fakeTarget();
+    const { canvas, click } = fakeCanvas();
+    const board = createBoard(canvas, storage, () => NOW, target, true);
+    draw(board, 0);
+    click(800 * 0.04 + 44 * 1.5 + 20 + 40);
+    storage.data = JSON.stringify([make('a', 300)]);
+    fire('storage', { key: SCORES_KEY });
+    fire('keydown', { key: 'Delete', preventDefault: () => undefined });
+    expect(loadScores(storage).map((s) => s.id)).toEqual(['a']);
+    storage.data = JSON.stringify([make('a', 300), make('b', 200)]);
+    fire('storage', { key: SCORES_KEY });
+    draw(board, 1);
+    fire('keydown', { key: 'Delete', preventDefault: () => undefined });
+    expect(loadScores(storage)).toHaveLength(2);
+  });
 });

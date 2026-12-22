@@ -72,14 +72,30 @@ export function saveScores(storage: KeyValueStorage | null, scores: readonly Sco
   }
 }
 
-/**
- * Adds a score to the archive held in memory and tries to save it. If the browser refuses,
- * the returned archive still has the score, so the board lasts for the session.
- */
-export function recordScore(storage: KeyValueStorage | null, current: readonly Score[], score: Score): Score[] {
-  const next = trimScores([...current, score]);
-  saveScores(storage, next);
-  return next;
+/** The archive of one game window: always re-reads the browser, keeps what the browser refused. */
+export interface ScoreArchive {
+  /** Browser archive plus the entries still waiting to be saved. */
+  read(): Score[];
+  /** Re-reads the browser, adds the entry, tries to save everything; the entry stays in memory if refused. */
+  add(score: Score): Score[];
+}
+
+export function createArchive(storage: KeyValueStorage | null): ScoreArchive {
+  let pending: Score[] = [];
+  const merged = (): Score[] => {
+    const stored = loadScores(storage);
+    const known = new Set(stored.map((s) => s.id));
+    return trimScores([...stored, ...pending.filter((s) => !known.has(s.id))]);
+  };
+  return {
+    read: merged,
+    add: (score) => {
+      pending = [...pending.filter((s) => s.id !== score.id), score];
+      const next = merged();
+      if (saveScores(storage, next)) pending = [];
+      return next;
+    },
+  };
 }
 
 /** Removes one entry from the archive in the browser; null when storage refuses. */
