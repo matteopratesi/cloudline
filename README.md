@@ -25,7 +25,12 @@ Press the **Options** button (always visible: bottom centre in landscape, bottom
 - **Control:** hold to rise, or press to switch (every press flips between rising and sinking).
 - **High contrast:** black sky, yellow buildings, white clouds, cyan stars. Starts on if the system asks for more contrast.
 - **Reduced motion:** the far skyline and the title clouds stand still. Starts on if the system asks for reduced motion.
+- **Sound:** on or off (on at the start). There is no shortcut key, because every key makes the balloon fly.
 - **Players:** 1 or 2 (not saved; changing it during a round returns to the title).
+
+## Leaderboard
+
+When a round ends with more than 0 points and a place in today's top 10, a dialog asks for a name (1 to 10 of A-Z, 0-9, space, hyphen). With one button the focus scans over four nicknames and "Skip", 1.5 s each; a press picks the focused one. With a keyboard, the first letter or digit stops the scan and starts typing; Enter confirms, Esc skips. After 30 s without input what is written is saved, or `???`. The board is kept in the browser (`cloudline-scores-v1`, at most 500 entries) and today's top 10 is shown on the score screen; rows just saved have a frame and a ► mark.
 
 Tab, Enter and Space work as on any page. Closing the menu in the middle of a round gives one second of "Get ready".
 
@@ -54,7 +59,7 @@ npm run build
 
 ## Status
 
-Playable, with accessibility options and a two-player mode. Leaderboard, sounds and booth mode come next.
+Playable, with accessibility options and a two-player mode. Sounds and a local leaderboard are in; booth mode comes next.
 
 ## License
 

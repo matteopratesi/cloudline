@@ -8,6 +8,8 @@ import type { Control } from '../options/options';
 import { restartReady } from '../game/step';
 import { gateTally, winnerOf, type Balloon, type GameState } from '../game/state';
 import { layout, MIN_FONT, type Layout } from './layout';
+import { formatRow } from '../scores/board';
+import type { Score } from '../scores/score';
 import type { Theme } from './theme';
 
 export interface RenderOptions {
@@ -15,8 +17,12 @@ export interface RenderOptions {
   readonly touch: boolean;
   /** Wall-clock seconds, only for decorative motion on the title. */
   readonly time: number;
-  /** Best score of this session. */
+  /** Best score of today, from the archive. */
   readonly best: number;
+  /** Today's top 10, best first. */
+  readonly board: readonly Score[];
+  /** Ids of the rows saved by the round that just ended. */
+  readonly fresh: ReadonlySet<string>;
   readonly theme: Theme;
   /** Skyline and title clouds stand still. */
   readonly reducedMotion: boolean;
@@ -269,6 +275,63 @@ function drawHud(ctx: CanvasRenderingContext2D, state: GameState, lay: Layout, w
   }
 }
 
+/** Score screen: result, best of today, gates, today's board and the restart hint, stacked from the top. */
+function drawOver(ctx: CanvasRenderingContext2D, v: View, state: GameState, o: RenderOptions): void {
+  if (state.balloons[0] === undefined) return;
+  const many = state.balloons.length > 1;
+  const win = winnerOf(state.balloons);
+  const cx = v.w / 2;
+  const big = Math.max(MIN_FONT, 9 * v.s);
+  const hs = Math.max(MIN_FONT, Math.min(big * 0.8, v.h * 0.07));
+  const ms = Math.max(MIN_FONT, Math.min(4 * v.s, v.h * 0.04, v.w * 0.06));
+  const rs = Math.max(MIN_FONT, Math.min(v.h * 0.04, v.w * 0.045, 28));
+  const dt = (text: string, y: number, size: number): void =>
+    drawText(ctx, text, cx, y, size, 'center', 'top', v.theme.text, v.theme.textOutline);
+  let y = v.portrait ? v.panelH + 8 : v.h * 0.04;
+  const head = many ? (win === null ? 'Draw' : `Player ${win + 1} wins`) : `Score ${state.balloons[0].score}`;
+  dt(head, y, hs);
+  y += hs * 1.3;
+  dt(`Best today ${o.best}`, y, ms);
+  y += ms * 1.3;
+  state.balloons.forEach((p, i) => {
+    const tally = gateTally(p);
+    const line = many
+      ? `Player ${i + 1}: ${p.score}   Gates ${tally.clean} / ${tally.passed}`
+      : `Gates ${tally.clean} / ${tally.passed}`;
+    dt(line, y, ms * 0.9);
+    y += ms * 1.2;
+  });
+  y += ms * 0.3;
+  if (o.board.length > 0) {
+    const rowH = rs * 1.4;
+    ctx.font = `bold ${rs}px system-ui, sans-serif`;
+    const texts = o.board.map((s, i) => formatRow(i + 1, s));
+    const marker = rs * 1.3;
+    const bw = Math.min(v.w - 8, Math.max(...texts.map((t) => ctx.measureText(t).width)) + marker + rs * 1.2);
+    const left = cx - bw / 2;
+    o.board.forEach((s, i) => {
+      const top = y + i * rowH;
+      const isNew = o.fresh.has(s.id);
+      ctx.fillStyle = PANEL;
+      ctx.fillRect(left, top, bw, rowH - 3);
+      if (isNew) {
+        ctx.strokeStyle = '#ffd23f';
+        ctx.lineWidth = 3;
+        ctx.strokeRect(left + 1.5, top + 1.5, bw - 3, rowH - 6);
+      }
+      ctx.font = `bold ${rs}px system-ui, sans-serif`;
+      ctx.textBaseline = 'middle';
+      ctx.textAlign = 'left';
+      ctx.fillStyle = isNew ? '#ffd23f' : '#ffffff';
+      if (isNew) ctx.fillText('\u25BA', left + rs * 0.4, top + (rowH - 3) / 2);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText(texts[i] as string, left + marker, top + (rowH - 3) / 2);
+    });
+    y += o.board.length * rowH + ms * 0.3;
+  }
+  if (restartReady(state.t, state.idle)) dt(o.touch ? 'Tap to play again' : 'Press to play again', y, ms * 0.9);
+}
+
 function drawOverlay(ctx: CanvasRenderingContext2D, v: View, state: GameState, o: RenderOptions): void {
   const cx = v.w / 2;
   const cy = v.h / 2;
@@ -302,24 +365,9 @@ function drawOverlay(ctx: CanvasRenderingContext2D, v: View, state: GameState, o
     case 'ready':
       dt('Get ready', cx, cy - mid, big * 0.8, 'center', 'middle');
       break;
-    case 'over': {
-      const b = state.balloons[0];
-      if (b === undefined) break;
-      const many = state.balloons.length > 1;
-      const win = winnerOf(state.balloons);
-      const head = many ? (win === null ? 'Draw' : `Player ${win + 1} wins`) : `Score ${b.score}`;
-      dt(head, cx, cy - big, big * 0.8, 'center', 'middle');
-      dt(`Best today ${o.best}`, cx, cy - mid * 0.1, mid, 'center', 'middle');
-      state.balloons.forEach((p, i) => {
-        const tally = gateTally(p);
-        const line = many
-          ? `Player ${i + 1}: ${p.score}   Gates ${tally.clean} / ${tally.passed}`
-          : `Gates ${tally.clean} / ${tally.passed}`;
-        dt(line, cx, cy + mid * (1.3 + i * 1.2), mid, 'center', 'middle');
-      });
-      if (restartReady(state.t, state.idle)) dt(again, cx, cy + mid * (many ? 4.3 : 3), small, 'center', 'middle');
+    case 'over':
+      drawOver(ctx, v, state, o);
       break;
-    }
     case 'playing':
       if (o.getReady) dt('Get ready', cx, cy - mid, big * 0.8, 'center', 'middle');
       else if (state.t - (state.level - 1) * LEVEL_SECONDS < LEVEL_BANNER_SECONDS) {

@@ -1,13 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 import { countsAsButton } from '../input/button';
-import { nextFocus, SCAN_SECONDS } from '../input/hold';
+import { createScanList, type ListItem } from './scanList';
 
-export interface MenuItem {
-  /** Current text of the entry. */
-  readonly text: () => string;
-  /** Moves to the next value; the menu refreshes the texts afterwards. */
-  readonly activate: () => void;
-}
+export type MenuItem = ListItem;
 
 export interface OptionsMenuConfig {
   readonly items: readonly MenuItem[];
@@ -15,6 +10,8 @@ export interface OptionsMenuConfig {
   readonly onClose: () => void;
   /** The scan moved the focus on its own. */
   readonly onScan?: () => void;
+  /** Another panel is open: the menu stays closed. */
+  readonly blocked?: () => boolean;
 }
 
 export interface OptionsMenu {
@@ -71,71 +68,29 @@ export function createOptionsMenu(config: OptionsMenuConfig): OptionsMenu {
   document.body.append(dialog);
 
   const items: readonly MenuItem[] = [...config.items, { text: () => 'Close', activate: () => close() }];
-  const buttons = items.map((item) => {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.addEventListener('click', () => activate(buttons.indexOf(b)));
-    list.append(b);
-    return b;
-  });
+  const scan = createScanList({ container: list, onScan: config.onScan });
+  scan.setItems(items);
 
   let isOpen = false;
-  let scanning = false;
-  let focused = 0;
-  let timer: ReturnType<typeof setInterval> | null = null;
 
-  function refresh(): void {
-    items.forEach((item, i) => {
-      const b = buttons[i];
-      if (b !== undefined) b.textContent = item.text();
-    });
-  }
-  function setFocus(i: number): void {
-    focused = i;
-    buttons[i]?.focus();
-  }
-  function stopTimer(): void {
-    if (timer !== null) clearInterval(timer);
-    timer = null;
-  }
-  function startTimer(): void {
-    stopTimer();
-    if (scanning) timer = setInterval(() => {
-      setFocus(nextFocus(focused, buttons.length));
-      config.onScan?.();
-    }, SCAN_SECONDS * 1000);
-  }
-  function activate(i: number): void {
-    const item = items[i];
-    if (item === undefined) return;
-    focused = i;
-    item.activate();
-    if (isOpen) {
-      refresh();
-      startTimer();
-    }
-  }
-  function open(scan: boolean): void {
-    if (isOpen) return;
+  function open(scanning: boolean): void {
+    if (isOpen || config.blocked?.() === true) return;
     isOpen = true;
-    scanning = scan;
-    refresh();
     config.onOpen();
     dialog.showModal();
-    setFocus(0);
-    startTimer();
+    scan.start(scanning);
   }
   function close(): void {
     if (!isOpen) return;
     isOpen = false;
-    scanning = false;
-    stopTimer();
+    scan.stop();
     if (dialog.open) dialog.close();
     config.onClose();
   }
   const toggle = (): void => (isOpen ? close() : open(false));
 
   const onKeyDown = (e: KeyboardEvent): void => {
+    if (config.blocked?.() === true) return;
     if (e.key === 'Escape') {
       e.preventDefault();
       e.stopImmediatePropagation();
@@ -144,16 +99,13 @@ export function createOptionsMenu(config: OptionsMenuConfig): OptionsMenu {
     }
     if (!isOpen) return;
     e.stopImmediatePropagation();
-    if (scanning && countsAsButton(e.key) || scanning && e.key === 'Tab') {
+    if (scan.isScanning() && (countsAsButton(e.key) || e.key === 'Tab')) {
       e.preventDefault();
-      if (!e.repeat) activate(focused);
+      if (!e.repeat) scan.activate(scan.focused());
     }
   };
   const onPointerDown = (e: PointerEvent): void => {
-    if (!scanning) return;
-    const t = e.target;
-    if (t instanceof Element && t.closest('button') !== null) return;
-    activate(focused);
+    scan.pointerDown(e);
   };
   const onCancel = (e: Event): void => e.preventDefault();
   const onClosed = (): void => close();
@@ -170,11 +122,11 @@ export function createOptionsMenu(config: OptionsMenuConfig): OptionsMenu {
     close,
     toggle,
     isOpen: () => isOpen,
-    isScanning: () => scanning,
+    isScanning: () => scan.isScanning(),
     press: () => {
-      if (isOpen && scanning) activate(focused);
+      if (isOpen) scan.press();
     },
-    refresh,
+    refresh: () => scan.refresh(),
     place: (portrait, panelH) => {
       if (portrait) {
         opener.style.bottom = 'auto';
@@ -185,7 +137,7 @@ export function createOptionsMenu(config: OptionsMenuConfig): OptionsMenu {
       }
     },
     dispose: () => {
-      stopTimer();
+      scan.dispose();
       window.removeEventListener('keydown', onKeyDown, true);
       dialog.removeEventListener('pointerdown', onPointerDown);
       dialog.removeEventListener('cancel', onCancel);

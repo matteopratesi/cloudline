@@ -13,7 +13,13 @@ import {
 import { layout } from './render/layout';
 import { render } from './render/render';
 import { themeFor } from './render/theme';
+import { createNameDialog } from './ui/nameDialog';
 import { createOptionsMenu } from './ui/optionsMenu';
+import { candidatePlace, nextEntrant, topToday } from './scores/board';
+import { pickNicknames } from './scores/nicknames';
+import { createScoreId, localDay, lowestSpeed, type Score } from './scores/score';
+import { loadScores, recordScore } from './scores/store';
+import { restartReady } from './game/step';
 
 const STEP_SECONDS = 1 / 60;
 const MAX_STEPS_PER_FRAME = 5;
@@ -45,7 +51,13 @@ function change(next: Options): void {
 let players: Players = 1;
 let nextSeed = pickSeed();
 let state: GameState = createState(nextSeed, players);
-let best = 0;
+const scoreStore = storage;
+let scores: Score[] = loadScores(scoreStore);
+/** Lowest speed used from "Get ready" to the end of the round. */
+let roundSpeed = options.speed;
+/** The names of this score screen were asked (or nobody needed to give one). */
+let namingDone = false;
+let fresh = new Set<string>();
 let accumulator = 0;
 let last = performance.now();
 let frameId = 0;
@@ -58,6 +70,54 @@ let hold: HoldState = INITIAL_HOLD;
 let startPending = false;
 /** Seconds of "Get ready" left after the menu closed in the middle of a round. */
 let resume = 0;
+
+const naming = createNameDialog({
+  onOpen: () => {
+    button.takePressed();
+  },
+  onScan: () => sound.play('focus'),
+});
+
+function askNames(): void {
+  const today = localDay(Date.now());
+  const balloons = state.balloons;
+  const candidates = balloons.map((b) => ({ score: b.score, gates: b.cleanGates }));
+  const speed = roundSpeed;
+  let asked = false;
+  const next = (from: number): void => {
+    const who = nextEntrant(scores, candidates, from, today);
+    if (who === null) {
+      finishNaming(asked);
+      return;
+    }
+    const taken = topToday(scores, today, scores.length).map((s) => s.name);
+    const c = candidates[who.index];
+    const b = balloons[who.index];
+    if (c === undefined || b === undefined) return;
+    asked = true;
+    naming.ask({
+      title: `${balloons.length > 1 ? `Player ${who.index + 1}: ` : ''}#${candidatePlace(scores, c, today)} today. Your name?`,
+      nicknames: pickNicknames(taken),
+      onDone: (name) => {
+        const entry: Score = { id: createScoreId(), name, score: b.score, gates: b.cleanGates, speed, day: today, at: Date.now() };
+        scores = recordScore(scoreStore, scores, entry);
+        fresh.add(entry.id);
+        next(who.index + 1);
+      },
+    });
+  };
+  next(0);
+}
+
+function finishNaming(shown: boolean): void {
+  namingDone = true;
+  if (!shown) return;
+  button.reset();
+  hold = INITIAL_HOLD;
+  startPending = false;
+  state = { ...state, idle: 0 };
+  canvas.focus({ preventScroll: true });
+}
 
 const menu = createOptionsMenu({
   items: [
@@ -77,6 +137,7 @@ const menu = createOptionsMenu({
     { text: () => soundLabel(options), activate: () => change(toggleSound(options)) },
   ],
   onScan: () => sound.play('focus'),
+  blocked: () => naming.isOpen(),
   onOpen: () => {
     button.takePressed();
   },
@@ -88,6 +149,10 @@ const menu = createOptionsMenu({
     if (state.phase === 'playing') resume = RESUME_SECONDS;
   },
 });
+
+function bestToday(): number {
+  return topToday(scores, localDay(Date.now()), 1)[0]?.score ?? 0;
+}
 
 function resize(): void {
   dpr = window.devicePixelRatio || 1;
@@ -120,7 +185,12 @@ function advance(): void {
   state = step({ ...state, nextSeed }, { held, pressed: state.balloons.map((_, i) => i === 0 && pressed) }, STEP_SECONDS);
   if (state.phase === 'ready' && prev.phase !== 'ready') nextSeed = pickSeed();
   for (const id of soundEvents(prev, state)) sound.play(id);
-  if (state.phase === 'over' && prev.phase !== 'over') best = Math.max(best, ...state.balloons.map((b) => b.score));
+  if (state.phase === 'ready' && prev.phase !== 'ready') {
+    roundSpeed = options.speed;
+    namingDone = false;
+    fresh = new Set();
+  } else if (prev.phase === 'ready' || prev.phase === 'playing') roundSpeed = lowestSpeed(roundSpeed, options.speed);
+  if (state.phase === 'over' && !namingDone && restartReady(state.t, state.idle)) askNames();
 }
 
 function frame(now: number): void {
@@ -129,6 +199,9 @@ function frame(now: number): void {
   button.poll();
   if (menu.isOpen()) {
     if (button.takePressed()) menu.press();
+    accumulator = 0;
+  } else if (naming.isOpen()) {
+    if (button.takePressed()) naming.press();
     accumulator = 0;
   } else if (resume > 0) {
     resume = Math.max(0, resume - dt);
@@ -148,13 +221,13 @@ function frame(now: number): void {
       startPending = false;
     }
     accumulator = Math.min(accumulator + dt * options.speed, STEP_SECONDS * MAX_STEPS_PER_FRAME);
-    while (accumulator >= STEP_SECONDS && !menu.isOpen()) {
+    while (accumulator >= STEP_SECONDS && !menu.isOpen() && !naming.isOpen()) {
       accumulator -= STEP_SECONDS;
       advance();
     }
   }
   render(ctx, state, width, height, heldNow(), {
-    dpr, touch, time: now / 1000, best, theme: themeFor(options.contrast), reducedMotion: options.reducedMotion,
+    dpr, touch, time: now / 1000, best: bestToday(), board: topToday(scores, localDay(Date.now())), fresh, theme: themeFor(options.contrast), reducedMotion: options.reducedMotion,
     getReady: resume > 0, control: options.control,
   });
   frameId = requestAnimationFrame(frame);
@@ -165,6 +238,7 @@ function dispose(): void {
   cancelAnimationFrame(frameId);
   button.dispose();
   menu.dispose();
+  naming.dispose();
   for (const type of ['keydown', 'pointerdown', 'pointerup']) window.removeEventListener(type, unlock, true);
   window.removeEventListener('resize', resize);
 }
