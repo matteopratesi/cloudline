@@ -10,10 +10,18 @@ export function countsAsButton(key: string): boolean {
   return !IGNORED_KEYS.has(key) && !FUNCTION_KEY.test(key);
 }
 
+/** Keys typed into a page control (menu, button) are not the game button. */
+function fromControl(e: KeyboardEvent): boolean {
+  const t = e.target;
+  return typeof Element !== 'undefined' && t instanceof Element && t.closest('button, dialog') !== null;
+}
+
 export interface Button {
   /** Reads the gamepads; call once per frame. */
   poll(): void;
   isHeld(): boolean;
+  /** Forgets keys, pointers and pad that are down, and any pending press. */
+  reset(): void;
   /** True once per press; consumes it. */
   takePressed(): boolean;
   dispose(): void;
@@ -26,7 +34,7 @@ export function createButton(canvas: HTMLElement, getPads: GetPads = browserPads
   let pressed = false;
 
   const onKeyDown = (e: KeyboardEvent): void => {
-    if (!countsAsButton(e.key)) return;
+    if (!countsAsButton(e.key) || fromControl(e)) return;
     if (PREVENT_DEFAULT_KEYS.has(e.key)) e.preventDefault();
     if (e.repeat) return;
     keys.add(e.code);
@@ -67,6 +75,12 @@ export function createButton(canvas: HTMLElement, getPads: GetPads = browserPads
       pad = now;
     },
     isHeld: () => keys.size > 0 || pointers.size > 0 || pad,
+    reset: () => {
+      keys.clear();
+      pointers.clear();
+      pad = anyPadButton(getPads());
+      pressed = false;
+    },
     takePressed: () => {
       const p = pressed;
       pressed = false;
