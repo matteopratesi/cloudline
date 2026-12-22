@@ -323,7 +323,7 @@ function drawOverlay(ctx: CanvasRenderingContext2D, v: View, state: GameState, o
     case 'playing':
       if (o.getReady) dt('Get ready', cx, cy - mid, big * 0.8, 'center', 'middle');
       else if (state.t - (state.level - 1) * LEVEL_SECONDS < LEVEL_BANNER_SECONDS) {
-        dt(`Level ${state.level}`, cx, v.h / 6, big * 0.8, 'center', 'middle');
+        dt(`Level ${state.level}`, cx, v.portrait ? v.oy + FIELD_H * v.s * 0.12 : v.h / 6, big * 0.8, 'center', 'middle');
       }
       break;
   }

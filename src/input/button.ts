@@ -108,8 +108,8 @@ export function createButton(canvas: HTMLElement, getPads: GetPads = browserPads
     poll: () => {
       const r = readPads(padMemory, getPads(), players);
       padMemory = r.memory;
-      r.presses.forEach((d, i) => {
-        if (d) press(i);
+      r.presses.forEach((n, i) => {
+        if (n > 0) press(i, n);
       });
       pad = [r.held[0] === true, r.held[1] === true];
     },

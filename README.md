@@ -19,7 +19,7 @@ Hold any button to rise. Let go to sink. Forty-five seconds among the rooftops a
 
 ## Accessibility
 
-Press the **Options** button (always visible: bottom centre in landscape, top centre of the panel in portrait) or **Escape** to open the options menu; the game pauses while it is open. Changes show at once and are saved in the browser.
+Press the **Options** button (always visible: bottom centre in landscape, bottom of the top panel in portrait, under the time) or **Escape** to open the options menu; the game pauses while it is open. Changes show at once and are saved in the browser.
 
 - **Speed:** 100%, 75% or 50%.
 - **Control:** hold to rise, or press to switch (every press flips between rising and sinking).

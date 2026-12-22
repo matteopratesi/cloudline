@@ -8,7 +8,7 @@ describe('layout', () => {
     const l = layout(390, 844);
     expect(l.portrait).toBe(true);
     expect(l.viewW).toBe(80);
-    expect(l.balloonX).toBe(18);
+    expect(l.balloonX).toBe(20);
     expect(l.s).toBeCloseTo(390 / 80, 9);
     expect(l.panelH).toBeCloseTo((844 - FIELD_H * l.s) / 2, 9);
     expect(l.groundH).toBeCloseTo(l.panelH, 9);
