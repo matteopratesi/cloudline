@@ -16,6 +16,8 @@ export interface Balloon {
   /** Index of the first gate not yet passed. */
   readonly nextGate: number;
   readonly hitGates: readonly boolean[];
+  /** Hits on the clouds up in the sky, parallel to `course.extraClouds`. */
+  readonly hitClouds: readonly boolean[];
   readonly starsTaken: readonly boolean[];
 }
 
@@ -23,6 +25,8 @@ export interface GameState {
   readonly phase: Phase;
   /** Seconds spent in the current phase. */
   readonly t: number;
+  /** Current level, 1 to 3. */
+  readonly level: number;
   /** Seconds since the last key press (used in `over`). */
   readonly idle: number;
   /** World x of the balloons. */
@@ -49,6 +53,7 @@ export function createBalloon(course: Course): Balloon {
     cleanGates: 0,
     nextGate: 0,
     hitGates: course.gates.map(() => false),
+    hitClouds: course.extraClouds.map(() => false),
     starsTaken: course.stars.map(() => false),
   };
 }
@@ -58,6 +63,7 @@ export function createState(seed: number, players = 1): GameState {
   return {
     phase: 'title',
     t: 0,
+    level: 1,
     idle: 0,
     x: START_X,
     course,

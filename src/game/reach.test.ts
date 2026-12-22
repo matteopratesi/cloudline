@@ -20,6 +20,22 @@ function playRound(seed: number): { clean: number; total: number; reachable: num
   return { clean: s.balloons[0]!.cleanGates, total: s.course.gates.length, reachable };
 }
 
+function hits(seed: number): number {
+  let s: GameState = step(createState(seed), { held: [false], pressed: [true] }, DT);
+  while (s.phase !== 'over') s = step(s, { held: [true], pressed: [false] }, DT);
+  const b = s.balloons[0]!;
+  return b.hitGates.filter(Boolean).length + b.hitClouds.filter(Boolean).length;
+}
+
+describe('always holding', () => {
+  it('takes at least 5 hits per round on average on seeds 1-100', () => {
+    let total = 0;
+    for (let seed = 1; seed <= 100; seed++) total += hits(seed);
+    console.log(`held all round: ${(total / 100).toFixed(2)} hits per round`);
+    expect(total / 100).toBeGreaterThanOrEqual(5);
+  });
+});
+
 describe('reachability', () => {
   it('a simple reference controller clears at least 99% of gates on seeds 1-100', () => {
     let clean = 0;

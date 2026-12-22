@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest';
 import {
   COURSE_LENGTH, FIELD_H, FIRST_GATE_X, GAP_END, GAP_START, GATE_SPACING, GATE_WIDTH, MARGIN,
 } from './config';
-import { generateCourse, reachOf } from './course';
+import { generateCourse, levelOfX, reachOf, xAt } from './course';
+import { CLOUD_CLEARANCE, CLOUD_MIN_B, LEVEL_SECONDS } from './config';
 
 const SEEDS = Array.from({ length: 50 }, (_, i) => i + 1);
 
@@ -29,9 +30,9 @@ describe('generateCourse', () => {
         expect(g.center + g.half).toBeLessThanOrEqual(FIELD_H - MARGIN + 1e-9);
         expect(g.building.y + g.building.h).toBeCloseTo(FIELD_H, 9);
         expect(g.building.y).toBeCloseTo(g.center + g.half, 9);
-        expect(g.cloud.h).toBeCloseTo(g.center - g.half, 9);
+        expect(g.cloud.b).toBeCloseTo(g.center - g.half, 9);
+        expect(g.cloud.cx).toBeCloseTo(g.x + GATE_WIDTH / 2, 9);
         expect(g.building.w).toBe(GATE_WIDTH);
-        expect(g.cloud.w).toBe(GATE_WIDTH);
       }
     }
   });
@@ -62,5 +63,36 @@ describe('generateCourse', () => {
       expect(stars.length).toBeLessThan(gates.length);
     }
     expect(total).toBeGreaterThan(0);
+  });
+  it('puts clouds up in the sky inside [8, up] between two gates', () => {
+    let total = 0;
+    for (const seed of SEEDS) {
+      const { gates, extraClouds, clouds } = generateCourse(seed);
+      expect(clouds.length).toBe(gates.length + extraClouds.length);
+      for (const c of extraClouds) {
+        total += 1;
+        const i = gates.findIndex((g) => Math.abs(c.cx - (g.x + GATE_WIDTH + (GATE_SPACING - GATE_WIDTH) / 2)) < 1e-9);
+        expect(i).toBeGreaterThanOrEqual(0);
+        const a = gates[i]!;
+        const b = gates[i + 1]!;
+        const up = Math.min(a.center - a.half, b.center - b.half) - CLOUD_CLEARANCE;
+        expect(c.b).toBeGreaterThanOrEqual(CLOUD_MIN_B);
+        expect(c.b).toBeLessThanOrEqual(up + 1e-9);
+      }
+    }
+    expect(total).toBeGreaterThan(0);
+  });
+  it('has more clouds up in level 3 than in level 1 on average', () => {
+    const count = [0, 0, 0, 0];
+    for (let seed = 1; seed <= 100; seed++) {
+      for (const c of generateCourse(seed).extraClouds) count[levelOfX(c.cx - 20)] = (count[levelOfX(c.cx - 20)] ?? 0) + 1;
+    }
+    expect(count[3]! / 100).toBeGreaterThan(count[1]! / 100);
+  });
+  it('maps path positions to levels by arrival time', () => {
+    expect(levelOfX(xAt(LEVEL_SECONDS) - 0.01)).toBe(1);
+    expect(levelOfX(xAt(LEVEL_SECONDS))).toBe(2);
+    expect(levelOfX(xAt(2 * LEVEL_SECONDS) - 0.01)).toBe(2);
+    expect(levelOfX(xAt(2 * LEVEL_SECONDS))).toBe(3);
   });
 });

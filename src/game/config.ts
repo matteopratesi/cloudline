@@ -28,3 +28,18 @@ export const INVULNERABLE_SECONDS = 1.5;
 export const READY_SECONDS = 1.5;
 export const OVER_LOCK_SECONDS = 1.5;
 export const OVER_TO_TITLE_SECONDS = 20;
+export const LEVEL_SECONDS = 15;
+export const LEVELS = 3;
+export const LEVEL_BANNER_SECONDS = 1.5;
+export const EXTRA_CLOUD_CHANCE: readonly number[] = [0.25, 0.5, 0.85];
+export const CLOUD_HALF_W = 11;
+export const CLOUD_H = 6;
+export const CLOUD_CORNER = 3;
+export const CLOUD_MIN_B = 8;
+export const CLOUD_CLEARANCE = 4;
+/** Circles of a cloud: offset from (cx, b) and radius. */
+export const CLOUD_CIRCLES: readonly { readonly dx: number; readonly dy: number; readonly r: number }[] = [
+  { dx: -6, dy: -6, r: 5 },
+  { dx: 0.5, dy: -8.5, r: 6.5 },
+  { dx: 6.5, dy: -6, r: 4.5 },
+];

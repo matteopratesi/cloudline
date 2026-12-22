@@ -4,9 +4,9 @@ import {
   BALLOON_R, FIELD_H, GATE_POINTS, GATE_WIDTH, INVULNERABLE_SECONDS, OVER_LOCK_SECONDS, OVER_TO_TITLE_SECONDS,
   READY_SECONDS, ROUND_SECONDS, START_Y, STAR_POINTS,
 } from './config';
-import type { Course, Gate } from './course';
+import type { Cloud, Course, Gate } from './course';
 import { createState, type GameState, type StepInput } from './state';
-import { step } from './step';
+import { cloudHit, step } from './step';
 
 const DT = 1 / 60;
 const NONE: StepInput = { held: [false], pressed: [false] };
@@ -27,16 +27,16 @@ function gateAt(x: number, center: number, half: number): Gate {
   return {
     x, center, half,
     building: { x, y: center + half, w: GATE_WIDTH, h: FIELD_H - center - half },
-    cloud: { x, y: 0, w: GATE_WIDTH, h: center - half },
+    cloud: { cx: x + GATE_WIDTH / 2, b: center - half },
   };
 }
 
 function withCourse(s: GameState, gates: Gate[], stars: Course['stars'] = []): GameState {
-  const course = { seed: 0, gates, stars };
+  const course = { seed: 0, gates, stars, clouds: gates.map((g) => g.cloud), extraClouds: [] as Cloud[] };
   return {
     ...s,
     course,
-    balloons: s.balloons.map((b) => ({ ...b, hitGates: gates.map(() => false), starsTaken: stars.map(() => false) })),
+    balloons: s.balloons.map((b) => ({ ...b, hitGates: gates.map(() => false), hitClouds: [], starsTaken: stars.map(() => false) })),
   };
 }
 
@@ -98,6 +98,55 @@ describe('step', () => {
     s = { ...s, balloons: s.balloons.map((b) => ({ ...b, y: START_Y, vy: 0 })), x: 30 };
     s = step(s, NONE, DT);
     expect(s.balloons[0]?.score).toBe(STAR_POINTS);
+  });
+});
+
+describe('cloudHit', () => {
+  const cloud = { cx: 100, b: 40 };
+  it('hits the rectangle and the top circle, and misses just outside', () => {
+    expect(cloudHit(cloud, 100, 40 + 4 - 0.1)).toBe(true);
+    expect(cloudHit(cloud, 100, 40 + 4 + 0.1)).toBe(false);
+    expect(cloudHit(cloud, 100 - 11 - 4 + 0.1, 37)).toBe(true);
+    expect(cloudHit(cloud, 100 + 11 + 4 + 0.1, 37)).toBe(false);
+    expect(cloudHit(cloud, 100.5, 31.5 - 10.5 + 0.1)).toBe(true);
+    expect(cloudHit(cloud, 100.5, 31.5 - 10.5 - 0.1)).toBe(false);
+  });
+});
+
+describe('clouds in the step', () => {
+  it('passing over a gate cloud without a hit scores the gate', () => {
+    let s = withCourse(playing(), [gateAt(60, 60, 8)]);
+    s = { ...s, balloons: s.balloons.map((b) => ({ ...b, y: 4 })) };
+    for (let i = 0; i < 600 && s.balloons[0]!.nextGate < 1; i++) {
+      s = step(s, { held: [true], pressed: [false] }, DT);
+      s = { ...s, balloons: s.balloons.map((b) => ({ ...b, y: 4, vy: 0 })) };
+    }
+    const b = s.balloons[0]!;
+    expect(b.hitGates[0]).toBe(false);
+    expect(b.cleanGates).toBe(1);
+    expect(b.score).toBe(GATE_POINTS);
+  });
+  it('a hit on a cloud up in the sky resets the streak without marking a gate', () => {
+    let s = withCourse(playing(), [gateAt(300, 45, 20)]);
+    s = { ...s, course: { ...s.course, extraClouds: [{ cx: 50, b: 50 }] }, balloons: s.balloons.map((b) => ({ ...b, mult: 3, streak: 7, hitClouds: [false] })) };
+    s = run(s, NONE, 0.3);
+    const b = s.balloons[0]!;
+    expect(b.mult).toBe(1);
+    expect(b.streak).toBe(0);
+    expect(b.invuln).toBeGreaterThan(0);
+    expect(b.hitGates.every((h) => !h)).toBe(true);
+    expect(b.hitClouds[0]).toBe(true);
+  });
+});
+
+describe('levels and gate count', () => {
+  it('changes level at 15 and 30 seconds', () => {
+    const s = playing();
+    expect(s.level).toBe(1);
+    expect(run(s, NONE, 14.9).level).toBe(1);
+    expect(run(s, NONE, 15.05).level).toBe(2);
+    expect(run(s, NONE, 29.9).level).toBe(2);
+    expect(run(s, NONE, 30.05).level).toBe(3);
   });
 });
 

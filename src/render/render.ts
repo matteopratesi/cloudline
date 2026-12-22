@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 import {
-  BALLOON_SCREEN_X, FIELD_H, GATE_WIDTH, MIN_VIEW_W, OVER_LOCK_SECONDS, ROUND_SECONDS, STAR_R,
+  BALLOON_SCREEN_X, CLOUD_CIRCLES, CLOUD_CORNER, CLOUD_H, CLOUD_HALF_W, FIELD_H, GATE_WIDTH, LEVEL_BANNER_SECONDS,
+  LEVEL_SECONDS, MIN_VIEW_W, OVER_LOCK_SECONDS, ROUND_SECONDS, STAR_R,
 } from '../game/config';
-import type { Rect } from '../game/course';
+import type { Cloud, Rect } from '../game/course';
 import type { Balloon, GameState } from '../game/state';
 
 export interface RenderOptions {
@@ -28,8 +29,9 @@ const GROUND = '#3d5a40';
 const SKYLINE = '#b9d4ea';
 const BUILDING = '#2f3e5c';
 const WINDOW = '#ffd86b';
-const CLOUD = '#6b7280';
-const CLOUD_EDGE = '#9aa3ad';
+const CLOUD_BODY = '#ffffff';
+const CLOUD_OUTLINE = '#4a5a70';
+const CLOUD_EDGE = 0.6;
 const STAR = '#ffd23f';
 const TEXT = '#0b1b33';
 const MIN_FONT = 14;
@@ -77,29 +79,23 @@ function drawBuilding(ctx: CanvasRenderingContext2D, v: View, r: Rect): void {
   }
 }
 
-/** Storm cloud; everything is drawn inside the collision rectangle. */
-function drawCloud(ctx: CanvasRenderingContext2D, v: View, r: Rect): void {
-  if (r.h <= 0) return;
-  const x = sx(v, r.x);
-  const y = sy(v, r.y);
-  const w = r.w * v.s;
-  const h = r.h * v.s;
-  ctx.save();
-  ctx.beginPath();
-  ctx.rect(x, y, w, h);
-  ctx.clip();
-  ctx.fillStyle = CLOUD;
-  ctx.fillRect(x, y, w, h);
-  ctx.strokeStyle = CLOUD_EDGE;
-  ctx.lineWidth = Math.max(1, 0.6 * v.s);
-  const bump = Math.min(w / 4, h / 2, 3 * v.s);
-  for (let i = 0; i < 3; i++) {
+/** Cloud: outline pass, then body pass; every shape is filled on its own. */
+function drawCloud(ctx: CanvasRenderingContext2D, v: View, c: Cloud): void {
+  const passes: readonly [string, number][] = [[CLOUD_OUTLINE, CLOUD_EDGE], [CLOUD_BODY, 0]];
+  for (const [color, grow] of passes) {
+    ctx.fillStyle = color;
     ctx.beginPath();
-    ctx.arc(x + w * (0.2 + 0.3 * i), y + h - bump - ctx.lineWidth, bump, 0, Math.PI * 2);
-    ctx.stroke();
+    ctx.roundRect(
+      sx(v, c.cx - CLOUD_HALF_W - grow), sy(v, c.b - CLOUD_H - grow),
+      (2 * CLOUD_HALF_W + 2 * grow) * v.s, (CLOUD_H + 2 * grow) * v.s, (CLOUD_CORNER + grow) * v.s,
+    );
+    ctx.fill();
+    for (const k of CLOUD_CIRCLES) {
+      ctx.beginPath();
+      ctx.arc(sx(v, c.cx + k.dx), sy(v, c.b + k.dy), (k.r + grow) * v.s, 0, Math.PI * 2);
+      ctx.fill();
+    }
   }
-  ctx.strokeRect(x + ctx.lineWidth / 2, y + ctx.lineWidth / 2, w - ctx.lineWidth, h - ctx.lineWidth);
-  ctx.restore();
 }
 
 function drawStar(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number): void {
@@ -193,6 +189,9 @@ function drawOverlay(ctx: CanvasRenderingContext2D, v: View, state: GameState, o
       break;
     }
     case 'playing':
+      if (state.t - (state.level - 1) * LEVEL_SECONDS < LEVEL_BANNER_SECONDS) {
+        drawText(ctx, `Level ${state.level}`, cx, v.h / 6, big * 0.8, 'center', 'middle');
+      }
       break;
   }
 }
@@ -209,13 +208,16 @@ export function render(ctx: CanvasRenderingContext2D, state: GameState, w: numbe
     for (let i = 0; i < 8; i++) {
       const wx = camX - 10 + ((i * 37 + 40 - (camX % 296) + 296) % 296) - 0;
       const hh = 10 + ((i * 13) % 4) * 7;
-      drawCloud(ctx, v, { x: wx, y: 0, w: GATE_WIDTH, h: hh });
+      drawCloud(ctx, v, { cx: wx + CLOUD_HALF_W, b: hh });
     }
   } else {
     for (const g of state.course.gates) {
       if (sx(v, g.x + GATE_WIDTH) < 0 || sx(v, g.x) > w) continue;
       drawBuilding(ctx, v, g.building);
-      drawCloud(ctx, v, g.cloud);
+    }
+    for (const c of state.course.clouds) {
+      if (sx(v, c.cx + CLOUD_HALF_W + 1) < 0 || sx(v, c.cx - CLOUD_HALF_W - 1) > w) continue;
+      drawCloud(ctx, v, c);
     }
     state.course.stars.forEach((st, i) => {
       if (state.balloons.every((b) => b.starsTaken[i] === true)) return;
