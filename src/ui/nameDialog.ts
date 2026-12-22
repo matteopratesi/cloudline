@@ -112,7 +112,7 @@ export function createNameDialog(config: NameDialogConfig): NameDialog {
     if (request === null) return;
     e.stopImmediatePropagation();
     touch();
-    const action = nameKey(scan.isScanning() ? 'scan' : 'type', e.key, e.repeat);
+    const action = nameKey(scan.isScanning() ? 'scan' : 'type', e.key, e.repeat, e.isComposing);
     switch (action.kind) {
       case 'activate':
         e.preventDefault();

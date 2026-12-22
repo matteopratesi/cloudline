@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { soundEvents } from './audio/events';
 import { boothEvent, menuAbandoned, nextMenuIdle, resetsOptions } from './booth';
-import { advanceDemo, createDemo, demoBoardKind, stopDemo, type Demo } from './demo';
+import { advanceDemo, createDemo, demoBoardKind, stopDemo, waitSeconds, type Demo } from './demo';
 import { createSound } from './audio/synth';
 import { createButton } from './input/button';
 import { INITIAL_HOLD, updateHold, type HoldState } from './input/hold';
@@ -228,7 +228,8 @@ function heldNow(): boolean[] {
 
 function advance(): void {
   const raw = button.takePressCounts();
-  const frameDemo = advanceDemo(demo, state, { down: raw.some((n) => n > 0) || button.isHeld() }, STEP_SECONDS, {
+  const real = waitSeconds(STEP_SECONDS, options.speed);
+  const frameDemo = advanceDemo(demo, state, { down: raw.some((n) => n > 0) || button.isHeld() || startPending }, real, {
     seed: nextSeed, players, board: soak ? null : demoBoardKind(scores, localDay(Date.now())), idleSeconds: soak ? 0 : undefined,
   });
   demo = frameDemo.demo;
@@ -263,7 +264,7 @@ function advance(): void {
   if (state.phase === 'playing') switchHeld = switchHeld.map((h, i) => nextSwitchHeld(h, raw[i] ?? 0));
   else switchHeld = [false, false];
   const held = heldNow();
-  state = step({ ...state, nextSeed }, { held, pressed: state.balloons.map((_, i) => i === 0 && pressed) }, STEP_SECONDS);
+  state = step({ ...state, nextSeed }, { held, pressed: state.balloons.map((_, i) => i === 0 && pressed) }, state.phase === 'over' ? real : STEP_SECONDS);
   if (state.phase === 'ready' && prev.phase !== 'ready') nextSeed = pickSeed();
   for (const id of soundEvents(prev, state)) sound.play(id);
   if (state.phase === 'ready' && prev.phase !== 'ready') {

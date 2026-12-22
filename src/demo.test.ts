@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { MENU_IDLE_SECONDS, boothEvent, menuAbandoned, nextMenuIdle, resetsOptions } from './booth';
 import {
-  DEMO_BOARD_SECONDS, DEMO_IDLE_SECONDS, advanceDemo, createDemo, demoBoardKind, type Demo, type DemoSetup,
+  DEMO_BOARD_SECONDS, DEMO_IDLE_SECONDS, advanceDemo, waitSeconds, createDemo, demoBoardKind, type Demo, type DemoSetup,
 } from './demo';
 import { createState, type GameState } from './game/state';
 import { step } from './game/step';
@@ -121,6 +121,42 @@ describe('demo cycle', () => {
     tick(run, true);
     expect(run.demo.locked).toBe(false);
     expect(run.demo.idle).toBe(0);
+  });
+});
+
+describe('waits in real seconds', () => {
+  const real = waitSeconds(DT, 0.5);
+  it('title, board and score screen take their seconds at half speed too', () => {
+    expect(real * 30).toBeCloseTo(1);
+    let run = fresh();
+    let steps = 0;
+    while (run.demo.stage === 'idle' && steps < 5000) {
+      const f = advanceDemo(run.demo, run.state, { down: false }, real, setup);
+      run = { ...run, demo: f.demo, state: f.state };
+      steps++;
+    }
+    expect(steps).toBe(DEMO_IDLE_SECONDS * 30);
+    let board: Demo = { ...createDemo(), stage: 'board', board: 'today' };
+    steps = 0;
+    while (board.stage === 'board' && steps < 5000) {
+      board = advanceDemo(board, run.state, { down: false }, real, setup).demo;
+      steps++;
+    }
+    expect(Math.abs(steps - DEMO_BOARD_SECONDS * 30)).toBeLessThanOrEqual(1);
+    let over: GameState = { ...createState(1, 1), phase: 'over', t: 0, idle: 0 };
+    steps = 0;
+    while (over.phase === 'over' && steps < 5000) {
+      over = step(over, { held: [false], pressed: [false] }, real);
+      steps++;
+    }
+    expect(steps).toBe(20 * 30);
+  });
+  it('a press waiting at the last moment keeps the demo away', () => {
+    const run = fresh();
+    run.demo = { ...createDemo(), idle: DEMO_IDLE_SECONDS - DT / 2 };
+    const f = advanceDemo(run.demo, run.state, { down: true }, DT, setup);
+    expect(f.started).toBe(false);
+    expect(f.demo.idle).toBe(0);
   });
 });
 

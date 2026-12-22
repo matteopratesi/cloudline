@@ -32,7 +32,7 @@ export interface ScanList {
   press(): void;
   /** Activates entry `i`, whatever the mode. */
   activate(i: number): void;
-  /** Pointer down anywhere in the panel: outside the buttons it counts as a press. Returns true if it did. */
+  /** Pointer down anywhere in the panel: outside buttons and field it keeps the focus where it is and, while scanning, counts as a press. Returns true if it did. */
   pointerDown(e: Event): boolean;
   dispose(): void;
 }
@@ -115,8 +115,9 @@ export function createScanList(config: ScanListConfig): ScanList {
     },
     activate,
     pointerDown: (e) => {
-      if (!scanning) return false;
       const t = e.target;
+      if (!(t instanceof Element && t.closest('button, input') !== null)) e.preventDefault();
+      if (!scanning) return false;
       if (t instanceof Element && t.closest('button, input') !== null) return false;
       activate(focused);
       return true;

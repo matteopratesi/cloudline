@@ -104,4 +104,18 @@ describe('score screen board', () => {
       expect(bottom, t.text).toBeLessThanOrEqual(optionsTop);
     }
   });
+
+  for (const [w, h] of [[568, 320], [740, 340]] as const) {
+    it(`${w}x${h}: two players, ten rows, the hint stays above Options and new rows stay`, () => {
+      const texts = draw(w, h, 2, options({ touch: true, fresh: new Set(['r8', 'r9']) }));
+      const hint = texts.find((t) => t.text === 'Tap to play again');
+      expect(hint).toBeDefined();
+      const ranks = texts.filter((t) => /^#\d+$/.test(t.text)).map((t) => t.text);
+      expect(ranks).toContain('#9');
+      expect(ranks).toContain('#10');
+      expect(ranks[0]).toBe('#1');
+      const optionsTop = h - 12 - 44;
+      for (const t of texts) expect(t.y + t.size * 1.25, t.text).toBeLessThanOrEqual(optionsTop);
+    });
+  }
 });

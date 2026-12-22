@@ -15,10 +15,11 @@ const NONE: NameAction = { kind: 'none' };
  * entry and the first letter or digit starts typing; once typing, Enter confirms, Escape skips and
  * everything else (space included) is written by the text field itself.
  */
-export function nameKey(mode: NameMode, key: string, repeat: boolean): NameAction {
+export function nameKey(mode: NameMode, key: string, repeat: boolean, composing = false): NameAction {
   if (key === 'Escape') return repeat ? NONE : { kind: 'skip' };
-  if (mode === 'type') return key === 'Enter' && !repeat ? { kind: 'confirm' } : NONE;
+  if (mode === 'type') return key === 'Enter' && !repeat && !composing ? { kind: 'confirm' } : NONE;
   if (key === ' ' || key === 'Enter' || key === 'Tab') return repeat ? NONE : { kind: 'activate' };
-  if (/^[A-Za-z0-9]$/.test(key)) return { kind: 'type', char: key.toUpperCase() };
+  const plain = key.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  if (/^[A-Za-z0-9]$/.test(plain)) return { kind: 'type', char: plain.toUpperCase() };
   return NONE;
 }

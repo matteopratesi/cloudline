@@ -53,6 +53,9 @@ export interface DemoFrame {
   readonly ended: 'pressed' | 'finished' | null;
 }
 
+/** Real seconds one game step takes when the game runs at `speed` (1 = full speed). */
+export const waitSeconds = (dt: number, speed: number): number => dt / speed;
+
 export const createDemo = (): Demo => ({ stage: 'idle', idle: 0, boardT: 0, board: null, locked: false });
 
 /** The demo stops (menu, Esc, Options): back to a plain title wait. */

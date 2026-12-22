@@ -24,4 +24,13 @@ describe('nameKey', () => {
     expect(nameKey('scan', 'Escape', false)).toEqual({ kind: 'skip' });
     expect(nameKey('scan', 'Escape', true)).toEqual({ kind: 'none' });
   });
+  it('an accented first letter counts as its plain letter while scanning', () => {
+    expect(nameKey('scan', '\u00C9', false)).toEqual({ kind: 'type', char: 'E' });
+    expect(nameKey('scan', '\u00E7', false)).toEqual({ kind: 'type', char: 'C' });
+    expect(nameKey('scan', '\u00DF', false)).toEqual({ kind: 'none' });
+  });
+  it('Enter while composing does not confirm', () => {
+    expect(nameKey('type', 'Enter', false, true)).toEqual({ kind: 'none' });
+    expect(nameKey('type', 'Enter', false, false)).toEqual({ kind: 'confirm' });
+  });
 });

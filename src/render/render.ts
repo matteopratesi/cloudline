@@ -343,29 +343,44 @@ function drawOver(ctx: CanvasRenderingContext2D, v: View, state: GameState, o: R
     y += line * 1.3;
   });
   y += ms * 0.3;
-  if (o.board.length > 0) {
-    const cols = measureColumns(ctx, o.board, rs);
+  const fixed = z.bottom - TOP_SIZE * rowH;
+  const room = Math.max(0, Math.floor((limit - fixed) / rowH));
+  const shown = o.board.map((s, i) => ({ s, rank: i + 1 }));
+  let list = shown;
+  if (shown.length > room) {
+    const isNew = (e: { s: Score }): boolean => o.fresh.has(e.s.id);
+    let slots = Math.max(0, room - shown.filter(isNew).length);
+    list = shown.filter((e) => {
+      if (isNew(e)) return true;
+      if (slots <= 0) return false;
+      slots -= 1;
+      return true;
+    });
+  }
+  if (list.length > 0) {
+    const cols = measureColumns(ctx, list.map((e) => e.s), rs);
     const marker = rs * 1.3;
     const bw = Math.min(v.w - 8, cols.total + marker + rs * 1.2);
     const left = cx - bw / 2;
-    o.board.forEach((s, i) => {
+    const edge = rs <= 14 ? 1.5 : 3;
+    list.forEach(({ s, rank }, i) => {
       const top = y + i * rowH;
       const isNew = o.fresh.has(s.id);
       ctx.fillStyle = PANEL;
       ctx.fillRect(left, top, bw, rowH - 3);
       if (isNew) {
         ctx.strokeStyle = '#ffd23f';
-        ctx.lineWidth = 3;
-        ctx.strokeRect(left + 1.5, top + 1.5, bw - 3, rowH - 6);
+        ctx.lineWidth = edge;
+        ctx.strokeRect(left + edge / 2, top + edge / 2, bw - edge, rowH - 3 - edge);
         ctx.font = `bold ${rs}px system-ui, sans-serif`;
         ctx.textBaseline = 'middle';
         ctx.textAlign = 'left';
         ctx.fillStyle = '#ffd23f';
         ctx.fillText('\u25BA', left + rs * 0.4, top + (rowH - 3) / 2);
       }
-      drawRowColumns(ctx, i + 1, s, cols, left + marker, top + (rowH - 3) / 2, rs, isNew ? '#ffd23f' : '#ffffff');
+      drawRowColumns(ctx, rank, s, cols, left + marker, top + (rowH - 3) / 2, rs, isNew ? '#ffd23f' : '#ffffff');
     });
-    y += o.board.length * rowH;
+    y += list.length * rowH;
   }
   y += ms * 0.3;
   if (!o.naming && restartReady(state.t, state.idle)) dt(o.touch ? 'Tap to play again' : 'Press to play again', y, line);
