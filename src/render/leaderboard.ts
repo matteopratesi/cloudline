@@ -7,6 +7,10 @@ import { drawRowColumns, measureColumns } from './rows';
 const PANEL = '#0b1b33';
 const GOLD = '#ffd23f';
 
+export const BOARD_TITLES = { today: "Today's best", all: 'Best of all time' } as const;
+export const BOARD_EMPTY = 'No scores yet. Be the first!';
+export const BOARD_HINT = 'Click a row, then press Delete to remove it. Esc: deselect.';
+
 export interface LeaderboardView {
   readonly title: string;
   readonly rows: readonly Score[];

@@ -81,3 +81,15 @@ export function recordScore(storage: KeyValueStorage | null, current: readonly S
   saveScores(storage, next);
   return next;
 }
+
+/** Removes one entry from the archive in the browser; null when storage refuses. */
+export function removeScore(storage: KeyValueStorage | null, id: string): Score[] | null {
+  const next = loadScores(storage).filter((s) => s.id !== id);
+  return saveScores(storage, next) ? next : null;
+}
+
+/** Ids present in `next` and not in `before`. */
+export function newIds(before: readonly Score[], next: readonly Score[]): string[] {
+  const known = new Set(before.map((s) => s.id));
+  return next.filter((s) => !known.has(s.id)).map((s) => s.id);
+}
