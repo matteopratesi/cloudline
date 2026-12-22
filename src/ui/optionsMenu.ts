@@ -47,7 +47,7 @@ const CSS = `
   border: 2px solid #fff; border-radius: 8px; cursor: pointer; touch-action: manipulation;
 }
 .cl-options-menu button { min-height: 44px; padding: 8px 14px; text-align: left; }
-.cl-options-open:focus-visible, .cl-options-menu button:focus-visible { outline: 3px solid #ffd23f; outline-offset: 2px; }
+.cl-options-open:focus-visible, .cl-options-menu button:focus { outline: 3px solid #ffd23f; outline-offset: 2px; }
 `;
 
 export function createOptionsMenu(config: OptionsMenuConfig): OptionsMenu {

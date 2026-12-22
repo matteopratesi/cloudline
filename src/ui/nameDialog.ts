@@ -50,7 +50,7 @@ const CSS = `
   min-height: 44px; padding: 8px 12px; font: 600 16px/1.2 system-ui, sans-serif; color: #fff; background: #0b1b33;
   border: 2px solid #fff; border-radius: 8px; cursor: pointer; touch-action: manipulation;
 }
-.cl-name button:focus-visible, .cl-name input:focus-visible { outline: 3px solid #ffd23f; outline-offset: 2px; }
+.cl-name button:focus, .cl-name input:focus-visible { outline: 3px solid #ffd23f; outline-offset: 2px; }
 `;
 
 export function createNameDialog(config: NameDialogConfig): NameDialog {
