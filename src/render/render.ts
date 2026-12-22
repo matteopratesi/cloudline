@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 import {
   CLOUD_CIRCLES, CLOUD_CORNER, CLOUD_H, CLOUD_HALF_W, FIELD_H, GATE_WIDTH, LEVEL_BANNER_SECONDS,
-  LEVEL_SECONDS, OVER_LOCK_SECONDS, ROUND_SECONDS, STAR_R,
+  LEVEL_SECONDS, PLAYER_GAP, ROUND_SECONDS, STAR_R,
 } from '../game/config';
 import type { Cloud, Rect } from '../game/course';
+import type { Control } from '../options/options';
+import { restartReady } from '../game/step';
 import { gateTally, winnerOf, type Balloon, type GameState } from '../game/state';
 import { layout, MIN_FONT, type Layout } from './layout';
 import type { Theme } from './theme';
@@ -20,6 +22,8 @@ export interface RenderOptions {
   readonly reducedMotion: boolean;
   /** Countdown after the menu closed in the middle of a round. */
   readonly getReady: boolean;
+  /** Chosen control, for the instructions. */
+  readonly control: Control;
 }
 
 interface View {
@@ -31,6 +35,10 @@ interface View {
   readonly bx: number;
   readonly theme: Theme;
   readonly skyCam: number;
+  readonly portrait: boolean;
+  readonly panelH: number;
+  readonly groundTop: number;
+  readonly groundH: number;
 }
 
 const CLOUD_EDGE = 0.6;
@@ -124,11 +132,11 @@ function drawStar(ctx: CanvasRenderingContext2D, v: View, cx: number, cy: number
 }
 
 function drawBalloon(ctx: CanvasRenderingContext2D, v: View, b: Balloon, held: boolean, player: number, label: boolean): void {
-  const cx = v.bx * v.s;
+  const cx = (v.bx - PLAYER_GAP * player) * v.s;
   const cy = sy(v, b.y);
   const r = BALL_DRAW_R * v.s;
   ctx.save();
-  ctx.globalAlpha = b.invuln > 0 ? 0.4 : 1;
+  ctx.globalAlpha = b.invuln > 0 && !v.theme.invulnRing ? 0.4 : 1;
   ctx.strokeStyle = '#8b5a2b';
   ctx.lineWidth = Math.max(1, 0.35 * v.s);
   const basketTop = cy + r + 3 * v.s;
@@ -178,6 +186,15 @@ function drawBalloon(ctx: CanvasRenderingContext2D, v: View, b: Balloon, held: b
     ctx.arc(cx, cy, r + ctx.lineWidth / 2, 0, Math.PI * 2);
     ctx.stroke();
   }
+  if (b.invuln > 0 && v.theme.invulnRing) {
+    ctx.lineWidth = 0.8 * v.s;
+    for (const [radius, color] of [[6.5, '#000000'], [7.3, '#ffffff']] as const) {
+      ctx.strokeStyle = color;
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius * v.s, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+  }
   ctx.restore();
   if (label) {
     const size = Math.max(MIN_FONT, 3 * v.s);
@@ -197,7 +214,22 @@ function drawText(ctx: CanvasRenderingContext2D, text: string, x: number, y: num
   ctx.fillText(text, x, y);
 }
 
-function drawHud(ctx: CanvasRenderingContext2D, state: GameState, lay: Layout, w: number, theme: Theme): void {
+/** White text on a dark box, for the scores over the sky. */
+function drawBoxed(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, size: number, align: CanvasTextAlign): void {
+  const px = Math.max(MIN_FONT, size);
+  ctx.font = `bold ${px}px system-ui, sans-serif`;
+  ctx.textAlign = align;
+  ctx.textBaseline = 'top';
+  const tw = ctx.measureText(text).width;
+  const padX = px * 0.3;
+  const left = align === 'left' ? x : align === 'right' ? x - tw : x - tw / 2;
+  ctx.fillStyle = PANEL;
+  ctx.fillRect(left - padX, y - px * 0.1, tw + 2 * padX, px * 1.25);
+  ctx.fillStyle = '#ffffff';
+  ctx.fillText(text, x, y);
+}
+
+function drawHud(ctx: CanvasRenderingContext2D, state: GameState, lay: Layout, w: number, theme: Theme, control: Control): void {
   const first = state.balloons[0];
   const second = state.balloons[1];
   const size = lay.hudSize;
@@ -208,24 +240,26 @@ function drawHud(ctx: CanvasRenderingContext2D, state: GameState, lay: Layout, w
   }
   if (first !== undefined && state.phase !== 'title') {
     const pad = portrait ? Math.max(10, (lay.panelH - size * 2.2) / 2) : 10;
-    const fill = portrait ? '#ffffff' : theme.text;
-    const stroke = portrait ? PANEL : theme.textOutline;
-    drawText(ctx, `${first.score}`, 12, pad, size, 'left', 'top', fill, stroke);
-    drawText(ctx, `×${first.mult}`, 12, pad + size * 1.2, size * 0.8, 'left', 'top', fill, stroke);
+    const text = (t: string, x: number, y: number, sz: number, align: CanvasTextAlign): void => {
+      if (portrait) drawText(ctx, t, x, y, sz, align, 'top', '#ffffff', PANEL);
+      else drawBoxed(ctx, t, x, y, sz, align);
+    };
+    text(`${first.score}`, 12, pad, size, 'left');
+    text(`×${first.mult}`, 12, pad + size * 1.2, size * 0.8, 'left');
     const left = state.phase === 'playing' ? Math.ceil(ROUND_SECONDS - state.t) : state.phase === 'ready' ? ROUND_SECONDS : 0;
     if (second !== undefined) {
-      drawText(ctx, `${second.score}`, w - 12, pad, size, 'right', 'top', fill, stroke);
-      drawText(ctx, `×${second.mult}`, w - 12, pad + size * 1.2, size * 0.8, 'right', 'top', fill, stroke);
-      drawText(ctx, `${Math.max(0, left)}`, w / 2, pad, size, 'center', 'top', fill, stroke);
+      text(`${second.score}`, w - 12, pad, size, 'right');
+      text(`×${second.mult}`, w - 12, pad + size * 1.2, size * 0.8, 'right');
+      text(`${Math.max(0, left)}`, w / 2, pad, size, 'center');
     } else {
-      drawText(ctx, `${Math.max(0, left)}`, w - 12, pad, size, 'right', 'top', fill, stroke);
+      text(`${Math.max(0, left)}`, w - 12, pad, size, 'right');
     }
   }
   if (portrait && (state.phase === 'ready' || state.phase === 'playing')) {
     const gs = Math.max(MIN_FONT, Math.min(lay.groundH * 0.2, w * 0.07));
     const gy = lay.groundTop + lay.groundH / 2;
     if (second === undefined) {
-      drawText(ctx, 'Hold here to rise', w / 2, gy, gs, 'center', 'middle', '#ffffff', theme.ground);
+      drawText(ctx, control === 'switch' ? 'Press here to switch' : 'Hold here to rise', w / 2, gy, gs, 'center', 'middle', '#ffffff', theme.ground);
     } else {
       drawText(ctx, '1', w / 4, gy, gs, 'center', 'middle', '#ffffff', theme.ground);
       drawText(ctx, '2', (w * 3) / 4, gy, gs, 'center', 'middle', '#ffffff', theme.ground);
@@ -244,12 +278,25 @@ function drawOverlay(ctx: CanvasRenderingContext2D, v: View, state: GameState, o
   const dt = (text: string, x: number, y: number, size: number, align: CanvasTextAlign, baseline: CanvasTextBaseline): void =>
     drawText(ctx, text, x, y, size, align, baseline, v.theme.text, v.theme.textOutline);
   const again = o.touch ? 'Tap to play again' : 'Press to play again';
+  const rule = o.control === 'switch' ? 'Press to rise. Press again to sink.' : 'Hold to rise. Let go to sink.';
+  const start = state.balloons.length > 1
+    ? (o.touch ? '1: left side   2: right side' : '1: Space   2: Enter')
+    : (o.touch ? 'Tap to play' : 'Press any button');
   switch (state.phase) {
     case 'title':
+      if (v.portrait) {
+        const ground = (text: string, f: number, size: number): void =>
+          drawText(ctx, text, cx, v.groundTop + v.groundH * f, size, 'center', 'middle', '#ffffff', v.theme.ground);
+        const gs = Math.max(MIN_FONT, Math.min(v.groundH * 0.14, v.w * 0.05));
+        drawText(ctx, 'CLOUDLINE', cx, v.panelH / 2, Math.max(MIN_FONT, Math.min(v.panelH * 0.3, v.w * 0.11)), 'center', 'middle', '#ffffff', PANEL);
+        ground(rule, 0.22, gs);
+        ground(start, 0.5, gs);
+        ground('Hold for options', 0.78, gs);
+        break;
+      }
       dt('CLOUDLINE', cx, cy - big, big, 'center', 'middle');
-      dt('Hold to rise. Let go to sink.', cx, cy + mid * 0.2, mid, 'center', 'middle');
-      if (state.balloons.length > 1) dt(o.touch ? '1: left side   2: right side' : '1: Space   2: Enter', cx, cy + mid * 1.8, small, 'center', 'middle');
-      else dt(o.touch ? 'Tap to play' : 'Press any button', cx, cy + mid * 1.8, small, 'center', 'middle');
+      dt(rule, cx, cy + mid * 0.2, mid, 'center', 'middle');
+      dt(start, cx, cy + mid * 1.8, small, 'center', 'middle');
       dt('Hold for options', cx, cy + mid * 2.9, small, 'center', 'middle');
       break;
     case 'ready':
@@ -270,7 +317,7 @@ function drawOverlay(ctx: CanvasRenderingContext2D, v: View, state: GameState, o
           : `Gates ${tally.clean} / ${tally.passed}`;
         dt(line, cx, cy + mid * (1.3 + i * 1.2), mid, 'center', 'middle');
       });
-      if (state.t >= OVER_LOCK_SECONDS) dt(again, cx, cy + mid * (many ? 4.3 : 3), small, 'center', 'middle');
+      if (restartReady(state.t, state.idle)) dt(again, cx, cy + mid * (many ? 4.3 : 3), small, 'center', 'middle');
       break;
     }
     case 'playing':
@@ -287,7 +334,8 @@ export function render(ctx: CanvasRenderingContext2D, state: GameState, w: numbe
   const lay = layout(w, h);
   const s = lay.s;
   const camX = state.phase === 'title' ? (o.reducedMotion ? 0 : o.time * 20) : state.x;
-  const v: View = { s, oy: lay.oy, w, h, camX, bx: lay.balloonX, theme: o.theme, skyCam: o.reducedMotion ? 0 : camX };
+  const v: View = { s, oy: lay.oy, w, h, camX, bx: lay.balloonX, theme: o.theme, skyCam: o.reducedMotion ? 0 : camX,
+    portrait: lay.portrait, panelH: lay.panelH, groundTop: lay.groundTop, groundH: lay.groundH };
   ctx.setTransform(o.dpr, 0, 0, o.dpr, 0, 0);
   drawSky(ctx, v);
   drawSkyline(ctx, v);
@@ -314,6 +362,6 @@ export function render(ctx: CanvasRenderingContext2D, state: GameState, w: numbe
   }
   const many = state.balloons.length > 1;
   state.balloons.forEach((b, i) => drawBalloon(ctx, v, b, held[i] === true && state.phase === 'playing', i, many));
-  drawHud(ctx, state, lay, w, o.theme);
+  drawHud(ctx, state, lay, w, o.theme, o.control);
   drawOverlay(ctx, v, state, o);
 }

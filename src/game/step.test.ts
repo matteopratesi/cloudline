@@ -6,7 +6,7 @@ import {
 } from './config';
 import type { Cloud, Course, Gate } from './course';
 import { createState, gateTally, winnerOf, type GameState, type StepInput } from './state';
-import { cloudHit, step } from './step';
+import { cloudHit, restartReady, step } from './step';
 
 const DT = 1 / 60;
 const NONE: StepInput = { held: [false], pressed: [false] };
@@ -254,5 +254,13 @@ describe('two players', () => {
     expect(winnerOf([{ ...a, score: 10 }, { ...b, score: 20 }])).toBe(1);
     expect(winnerOf([{ ...a, score: 20 }, { ...b, score: 20 }])).toBeNull();
     expect(winnerOf([{ ...a, score: 0 }])).toBe(0);
+  });
+});
+
+describe('restartReady', () => {
+  it('needs the lock over and a quiet moment since the last press', () => {
+    expect(restartReady(1.9, 1)).toBe(false);
+    expect(restartReady(2, 0.5)).toBe(false);
+    expect(restartReady(2, 0.6)).toBe(true);
   });
 });

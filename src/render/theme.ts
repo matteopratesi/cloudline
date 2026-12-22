@@ -19,6 +19,8 @@ export interface Theme {
   readonly balloonOutline: string | null;
   /** In world units. */
   readonly balloonOutlineW: number;
+  /** Invulnerable balloon: false fades it, true keeps it opaque and draws a ring around it. */
+  readonly invulnRing: boolean;
   /** The two bands of player 2's balloon. */
   readonly p2Bands: readonly [string, string];
 }
@@ -39,6 +41,7 @@ export const NORMAL_THEME: Theme = {
   textOutline: '#ffffff',
   balloonOutline: null,
   balloonOutlineW: 0,
+  invulnRing: false,
   p2Bands: ['#2f6fde', '#ffffff'],
 };
 
@@ -58,6 +61,7 @@ export const CONTRAST_THEME: Theme = {
   textOutline: '#000000',
   balloonOutline: '#ffffff',
   balloonOutlineW: 0.6,
+  invulnRing: true,
   p2Bands: ['#4da3ff', '#000000'],
 };
 

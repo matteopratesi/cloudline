@@ -24,13 +24,15 @@ export interface OptionsMenu {
   /** A press of the single button (pad): activates the focused entry while scanning. */
   press(): void;
   refresh(): void;
+  /** Puts the button away from the thumbs: top centre of the panel (portrait) or bottom centre. */
+  place(portrait: boolean, panelH: number): void;
   dispose(): void;
 }
 
 const CSS = `
 .cl-options-open {
   position: fixed; z-index: 5;
-  right: max(12px, env(safe-area-inset-right)); bottom: max(12px, env(safe-area-inset-bottom));
+  left: 50%; transform: translateX(-50%); bottom: max(12px, env(safe-area-inset-bottom));
   min-width: 44px; min-height: 44px; padding: 8px 16px;
 }
 .cl-options-menu {
@@ -168,6 +170,15 @@ export function createOptionsMenu(config: OptionsMenuConfig): OptionsMenu {
       if (isOpen && scanning) activate(focused);
     },
     refresh,
+    place: (portrait, panelH) => {
+      if (portrait) {
+        opener.style.bottom = 'auto';
+        opener.style.top = `${Math.max(0, Math.round(panelH - 44 - 6))}px`;
+      } else {
+        opener.style.bottom = '';
+        opener.style.top = '';
+      }
+    },
     dispose: () => {
       stopTimer();
       window.removeEventListener('keydown', onKeyDown, true);

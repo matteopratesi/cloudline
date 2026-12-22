@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it } from 'vitest';
-import { BALLOON_R, GATE_WIDTH, START_Y } from './config';
+import { BALLOON_R, GATE_WIDTH, PLAYER_GAP, START_Y } from './config';
 import { createState, type GameState } from './state';
 import { step } from './step';
 
@@ -52,5 +52,22 @@ describe('reachability', () => {
     const pct = (100 * clean) / reachable;
     console.log(`reachability: ${clean}/${reachable} reachable gates = ${pct.toFixed(2)}% (${clean}/${total} of all = ${((100 * clean) / total).toFixed(2)}%)`);
     expect(pct).toBeGreaterThanOrEqual(99);
+  });
+});
+
+describe('two players', () => {
+  it('both balloons pass at least 40 gates on 20 seeds with the reference controller', () => {
+    for (let seed = 1; seed <= 20; seed++) {
+      let s: GameState = step(createState(seed, 2), { held: [false, false], pressed: [true, false] }, DT);
+      while (s.phase !== 'over') {
+        const held = s.balloons.map((b, i) => {
+          const bx = s.x - PLAYER_GAP * i;
+          const gate = s.course.gates.find((g) => g.x + GATE_WIDTH > bx - BALLOON_R);
+          return b.y - (gate?.center ?? START_Y) + 0.3 * b.vy > 0;
+        });
+        s = step(s, { held, pressed: [false, false] }, DT);
+      }
+      s.balloons.forEach((b, i) => expect(b.nextGate, `seed ${seed} player ${i + 1}`).toBeGreaterThanOrEqual(40));
+    }
   });
 });

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import {
   BALLOON_R, CLOUD_CIRCLES, CLOUD_H, CLOUD_HALF_W, FIELD_H, GATE_POINTS, INVULNERABLE_SECONDS, LEVELS, LEVEL_SECONDS, LIFT, MULT_MAX, OVER_LOCK_SECONDS, OVER_QUIET_SECONDS,
-  OVER_TO_TITLE_SECONDS, READY_SECONDS, ROUND_SECONDS, SINK, SPEED_END, SPEED_START, STAR_POINTS, STAR_R,
+  OVER_TO_TITLE_SECONDS, PLAYER_GAP, READY_SECONDS, ROUND_SECONDS, SINK, SPEED_END, SPEED_START, STAR_POINTS, STAR_R,
   START_X, STREAK_FOR_MULT, VMAX,
 } from './config';
 import { generateCourse, type Cloud, type Course, type Gate, type Rect } from './course';
@@ -28,6 +28,9 @@ export function cloudHit(cloud: Cloud, x: number, y: number): boolean {
 }
 
 export const levelAt = (t: number): number => Math.min(LEVELS, Math.floor((t + EPS) / LEVEL_SECONDS) + 1);
+
+/** True when a press restarts the game on the score screen: lock over and quiet long enough. */
+export const restartReady = (t: number, idle: number): boolean => t >= OVER_LOCK_SECONDS - EPS && idle >= OVER_QUIET_SECONDS - EPS;
 
 function startRound(state: GameState): GameState {
   const course = generateCourse(state.nextSeed);
@@ -112,7 +115,7 @@ export function step(state: GameState, input: StepInput, dt: number): GameState 
     }
     case 'playing': {
       const x = state.x + speedAt(state.t) * dt;
-      const balloons = state.balloons.map((b, i) => flyBalloon(b, input.held[i] === true, state.course, x, dt));
+      const balloons = state.balloons.map((b, i) => flyBalloon(b, input.held[i] === true, state.course, x - PLAYER_GAP * i, dt));
       const t = state.t + dt;
       if (t >= ROUND_SECONDS - EPS) return { ...state, x, balloons, phase: 'over', t: 0, idle: 0 };
       return { ...state, x, balloons, t, level: levelAt(t) };
@@ -121,7 +124,7 @@ export function step(state: GameState, input: StepInput, dt: number): GameState 
       const t = state.t + dt;
       const idle = pressed ? 0 : state.idle + dt;
       if (idle >= OVER_TO_TITLE_SECONDS - EPS) return { ...state, phase: 'title', t: 0, idle: 0 };
-      if (pressed && state.t >= OVER_LOCK_SECONDS - EPS && state.idle >= OVER_QUIET_SECONDS - EPS) return startRound(state);
+      if (pressed && restartReady(state.t, state.idle)) return startRound(state);
       return { ...state, t, idle };
     }
   }

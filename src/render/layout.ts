@@ -4,6 +4,8 @@ import { BALLOON_SCREEN_X, FIELD_H, MIN_VIEW_W } from '../game/config';
 export const PORTRAIT_VIEW_W = 80;
 export const PORTRAIT_BALLOON_X = 18;
 export const MIN_FONT = 14;
+/** Least height, in pixels, of the panel and of the ground in portrait. */
+export const MIN_BAND_PX = 110;
 
 export interface Layout {
   /** Height greater than width. */
@@ -31,7 +33,8 @@ export function layout(w: number, h: number): Layout {
   const portrait = h > w;
   const viewW = portrait ? PORTRAIT_VIEW_W : MIN_VIEW_W;
   const balloonX = portrait ? PORTRAIT_BALLOON_X : BALLOON_SCREEN_X;
-  const s = Math.min(h / FIELD_H, w / viewW);
+  const availH = portrait ? Math.max(1, h - 2 * MIN_BAND_PX) : h;
+  const s = Math.min(availH / FIELD_H, w / viewW);
   const oy = (h - FIELD_H * s) / 2;
   const groundTop = oy + FIELD_H * s;
   const panelH = portrait ? oy : 0;

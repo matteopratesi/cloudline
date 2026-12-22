@@ -3,6 +3,8 @@ export const FIELD_H = 90;
 export const MIN_VIEW_W = 120;
 export const BALLOON_SCREEN_X = 30;
 export const BALLOON_R = 4;
+/** Player 2 flies this far behind player 1. */
+export const PLAYER_GAP = 12;
 export const START_X = 30;
 export const START_Y = 45;
 export const VMAX = 40;

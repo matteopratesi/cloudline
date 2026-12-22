@@ -8,6 +8,7 @@ import {
   browserStorage, contrastLabel, controlLabel, initialOptions, loadOptions, motionLabel, nextControl, nextSpeed,
   nextPlayers, playersLabel, saveOptions, speedLabel, systemPreferences, toggleContrast, toggleReducedMotion, type Options, type Players,
 } from './options/options';
+import { layout } from './render/layout';
 import { render } from './render/render';
 import { themeFor } from './render/theme';
 import { createOptionsMenu } from './ui/optionsMenu';
@@ -85,6 +86,8 @@ function resize(): void {
   height = window.innerHeight;
   canvas.width = Math.round(width * dpr);
   canvas.height = Math.round(height * dpr);
+  const lay = layout(width, height);
+  menu.place(lay.portrait, lay.panelH);
 }
 resize();
 window.addEventListener('resize', resize);
@@ -142,7 +145,7 @@ function frame(now: number): void {
   }
   render(ctx, state, width, height, heldNow(), {
     dpr, touch, time: now / 1000, best, theme: themeFor(options.contrast), reducedMotion: options.reducedMotion,
-    getReady: resume > 0,
+    getReady: resume > 0, control: options.control,
   });
   frameId = requestAnimationFrame(frame);
 }

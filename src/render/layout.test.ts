@@ -32,4 +32,12 @@ describe('layout', () => {
     expect(l.panelH).toBe(0);
     expect(l.hudSize).toBe(32);
   });
+  it('900x1000: panel and ground keep at least 110 px', () => {
+    const l = layout(900, 1000);
+    expect(l.portrait).toBe(true);
+    expect(l.s).toBeCloseTo(780 / FIELD_H, 9);
+    expect(l.panelH).toBeGreaterThanOrEqual(110 - 1e-9);
+    expect(l.groundH).toBeGreaterThanOrEqual(110 - 1e-9);
+    expect(l.panelH + FIELD_H * l.s + l.groundH).toBeCloseTo(1000, 9);
+  });
 });
