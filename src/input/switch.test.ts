@@ -12,4 +12,10 @@ describe('nextSwitchHeld', () => {
     }
     expect(seen).toEqual([false, true, true, true, false, true]);
   });
+  it('counts presses: two in one step flip twice', () => {
+    expect(nextSwitchHeld(false, 2)).toBe(false);
+    expect(nextSwitchHeld(false, 3)).toBe(true);
+    expect(nextSwitchHeld(true, 0)).toBe(true);
+    expect(nextSwitchHeld(true, 1)).toBe(false);
+  });
 });

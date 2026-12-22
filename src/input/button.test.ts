@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it } from 'vitest';
 import { countsAsButton, playerOfKey, playerOfPointer } from './button';
-import { anyPadButton, padsByPlayer } from './gamepad';
+import { anyPadButton, padsByPlayer, readPads, resetPads, EMPTY_PADS } from './gamepad';
 
 describe('countsAsButton', () => {
   it('accepts ordinary keys', () => {
@@ -58,5 +58,37 @@ describe('padsByPlayer', () => {
     expect(padsByPlayer([null, down, up], 2)).toEqual([true, false]);
     expect(padsByPlayer([up, gone, down], 2)).toEqual([false, true]);
     expect(padsByPlayer([down], 2)).toEqual([true, false]);
+  });
+});
+
+describe('readPads', () => {
+  const pad = (index: number, down: boolean, connected = true) => ({ index, connected, buttons: [{ pressed: down }] });
+  it('a new press is up to down of the same pad', () => {
+    let r = readPads(EMPTY_PADS, [pad(0, false)], 1);
+    expect(r.presses).toEqual([false]);
+    r = readPads(r.memory, [pad(0, true)], 1);
+    expect(r.presses).toEqual([true]);
+    expect(r.held).toEqual([true]);
+    r = readPads(r.memory, [pad(0, true)], 1);
+    expect(r.presses).toEqual([false]);
+  });
+  it('a pad that disconnects does not make the other one press again', () => {
+    let r = readPads(EMPTY_PADS, [pad(0, false), pad(1, false)], 2);
+    r = readPads(r.memory, [pad(0, false), pad(1, true)], 2);
+    expect(r.presses).toEqual([false, true]);
+    r = readPads(r.memory, [pad(0, false, false), pad(1, true)], 2);
+    expect(r.held).toEqual([true, false]);
+    expect(r.presses).toEqual([false, false]);
+  });
+  it('after reset a pad already down is ignored until released', () => {
+    let mem = resetPads([pad(0, true)]);
+    let r = readPads(mem, [pad(0, true)], 1);
+    expect(r.held).toEqual([false]);
+    expect(r.presses).toEqual([false]);
+    r = readPads(r.memory, [pad(0, false)], 1);
+    r = readPads(r.memory, [pad(0, true)], 1);
+    expect(r.held).toEqual([true]);
+    expect(r.presses).toEqual([true]);
+    mem = r.memory;
   });
 });

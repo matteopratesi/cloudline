@@ -15,6 +15,7 @@ import { createOptionsMenu } from './ui/optionsMenu';
 const STEP_SECONDS = 1 / 60;
 const MAX_STEPS_PER_FRAME = 5;
 const RESUME_SECONDS = 1;
+const MAX_HOLD_DT = 0.25;
 
 const canvas = document.getElementById('game') as HTMLCanvasElement;
 const ctx = canvas.getContext('2d') as CanvasRenderingContext2D;
@@ -45,6 +46,8 @@ let height = 0;
 let dpr = 1;
 let switchHeld = [false, false];
 let hold: HoldState = INITIAL_HOLD;
+/** The title saw a press that starts the game; the next step takes it. */
+let startPending = false;
 /** Seconds of "Get ready" left after the menu closed in the middle of a round. */
 let resume = 0;
 
@@ -70,6 +73,8 @@ const menu = createOptionsMenu({
   onClose: () => {
     button.reset();
     hold = INITIAL_HOLD;
+    startPending = false;
+    canvas.focus({ preventScroll: true });
     if (state.phase === 'playing') resume = RESUME_SECONDS;
   },
 });
@@ -90,21 +95,14 @@ function heldNow(): boolean[] {
 
 function advance(): void {
   const prev = state;
-  const raw = button.takePressedBy();
-  let pressed = raw.some(Boolean);
+  const raw = button.takePressCounts();
+  let pressed = raw.some((n) => n > 0);
   if (state.phase === 'title') {
-    const r = updateHold(hold, button.isHeld(), STEP_SECONDS);
-    hold = r.state;
-    pressed = r.action === 'start';
-    raw.fill(false);
-    if (r.action === 'menu') {
-      menu.open(true);
-      return;
-    }
-  } else {
-    hold = INITIAL_HOLD;
+    pressed = startPending;
+    startPending = false;
+    raw.fill(0);
   }
-  if (state.phase === 'playing') switchHeld = switchHeld.map((h, i) => nextSwitchHeld(h, raw[i] === true));
+  if (state.phase === 'playing') switchHeld = switchHeld.map((h, i) => nextSwitchHeld(h, raw[i] ?? 0));
   else switchHeld = [false, false];
   const held = heldNow();
   state = step({ ...state, nextSeed }, { held, pressed: state.balloons.map((_, i) => i === 0 && pressed) }, STEP_SECONDS);
@@ -124,6 +122,18 @@ function frame(now: number): void {
     accumulator = 0;
     button.takePressed();
   } else {
+    if (state.phase === 'title') {
+      const r = updateHold(hold, button.isHeld(), Math.min(dt, MAX_HOLD_DT), button.takePressed());
+      hold = r.state;
+      if (r.action === 'start') startPending = true;
+      if (r.action === 'menu') {
+        startPending = false;
+        menu.open(true);
+      }
+    } else {
+      hold = INITIAL_HOLD;
+      startPending = false;
+    }
     accumulator = Math.min(accumulator + dt * options.speed, STEP_SECONDS * MAX_STEPS_PER_FRAME);
     while (accumulator >= STEP_SECONDS && !menu.isOpen()) {
       accumulator -= STEP_SECONDS;

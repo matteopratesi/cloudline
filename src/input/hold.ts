@@ -16,14 +16,15 @@ export const INITIAL_HOLD: HoldState = { down: 0, opened: false };
 /**
  * One button on the title: released before 1.5 s starts the game on release,
  * held for 1.5 s opens the menu (once), and releasing that press does nothing.
+ * `dt` is real time. `tapped` is a press that began and ended between two updates.
  */
-export function updateHold(prev: HoldState, held: boolean, dt: number): { readonly state: HoldState; readonly action: HoldAction } {
+export function updateHold(prev: HoldState, held: boolean, dt: number, tapped = false): { readonly state: HoldState; readonly action: HoldAction } {
   if (held) {
     const down = prev.down + dt;
     if (!prev.opened && down >= MENU_HOLD_SECONDS - 1e-9) return { state: { down, opened: true }, action: 'menu' };
     return { state: { down, opened: prev.opened }, action: 'none' };
   }
-  const action: HoldAction = prev.down > 0 && !prev.opened ? 'start' : 'none';
+  const action: HoldAction = (prev.down > 0 && !prev.opened) || (prev.down === 0 && tapped) ? 'start' : 'none';
   return { state: INITIAL_HOLD, action };
 }
 

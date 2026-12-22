@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import { browserPads, padsByPlayer, type GetPads } from './gamepad';
+import { browserPads, EMPTY_PADS, readPads, resetPads, type GetPads, type PadMemory } from './gamepad';
 
 const IGNORED_KEYS = new Set(['Tab', 'Escape', 'Shift', 'Control', 'Alt', 'Meta']);
 const FUNCTION_KEY = /^F([1-9]|1[0-2])$/;
@@ -38,6 +38,8 @@ export interface Button {
   /** Button down, per player. */
   held(): boolean[];
   isHeld(): boolean;
+  /** Presses per player since the last call; consumes them. */
+  takePressCounts(): number[];
   /** One press per player since the last call; consumes them. */
   takePressedBy(): boolean[];
   /** True once per press of anybody; consumes it. */
@@ -52,7 +54,11 @@ export function createButton(canvas: HTMLElement, getPads: GetPads = browserPads
   const keys: Set<string>[] = [new Set(), new Set()];
   const pointers = new Map<number, number>();
   let pad: boolean[] = [false, false];
-  let pressed: boolean[] = [false, false];
+  let padMemory: PadMemory = EMPTY_PADS;
+  let pressed: number[] = [0, 0];
+  const press = (p: number, n = 1): void => {
+    pressed[p] = (pressed[p] ?? 0) + n;
+  };
 
   const onKeyDown = (e: KeyboardEvent): void => {
     if (!countsAsButton(e.key) || fromControl(e)) return;
@@ -60,7 +66,7 @@ export function createButton(canvas: HTMLElement, getPads: GetPads = browserPads
     if (e.repeat) return;
     const p = players >= 2 ? playerOfKey(e.code) - 1 : 0;
     keys[p]?.add(e.code);
-    pressed[p] = true;
+    press(p);
   };
   const onKeyUp = (e: KeyboardEvent): void => {
     for (const k of keys) k.delete(e.code);
@@ -74,7 +80,7 @@ export function createButton(canvas: HTMLElement, getPads: GetPads = browserPads
     } catch {
       // The pointer may already be gone.
     }
-    pressed[p] = true;
+    press(p);
   };
   const onPointerEnd = (e: PointerEvent): void => {
     pointers.delete(e.pointerId);
@@ -86,6 +92,7 @@ export function createButton(canvas: HTMLElement, getPads: GetPads = browserPads
   const onBlur = (): void => {
     clear();
     pad = [false, false];
+    padMemory = resetPads(getPads());
   };
   const heldBy = (): boolean[] =>
     Array.from({ length: players }, (_, i) => (keys[i]?.size ?? 0) > 0 || [...pointers.values()].includes(i) || pad[i] === true);
@@ -99,34 +106,42 @@ export function createButton(canvas: HTMLElement, getPads: GetPads = browserPads
 
   return {
     poll: () => {
-      const now = padsByPlayer(getPads(), players);
-      now.forEach((d, i) => {
-        if (d && pad[i] !== true) pressed[i] = true;
+      const r = readPads(padMemory, getPads(), players);
+      padMemory = r.memory;
+      r.presses.forEach((d, i) => {
+        if (d) press(i);
       });
-      pad = [now[0] === true, now[1] === true];
+      pad = [r.held[0] === true, r.held[1] === true];
     },
     setPlayers: (n) => {
       players = n >= 2 ? 2 : 1;
       clear();
       pad = [false, false];
-      pressed = [false, false];
+      padMemory = resetPads(getPads());
+      pressed = [0, 0];
     },
     held: heldBy,
     isHeld: () => heldBy().some(Boolean),
+    takePressCounts: () => {
+      const p = Array.from({ length: players }, (_, i) => pressed[i] ?? 0);
+      pressed = [0, 0];
+      return p;
+    },
     takePressedBy: () => {
-      const p = Array.from({ length: players }, (_, i) => pressed[i] === true);
-      pressed = [false, false];
+      const p = Array.from({ length: players }, (_, i) => (pressed[i] ?? 0) > 0);
+      pressed = [0, 0];
       return p;
     },
     takePressed: () => {
-      const p = pressed.some(Boolean);
-      pressed = [false, false];
+      const p = pressed.some((n) => n > 0);
+      pressed = [0, 0];
       return p;
     },
     reset: () => {
       clear();
-      pad = padsByPlayer(getPads(), players);
-      pressed = [false, false];
+      padMemory = resetPads(getPads());
+      pad = [false, false];
+      pressed = [0, 0];
     },
     dispose: () => {
       window.removeEventListener('keydown', onKeyDown);

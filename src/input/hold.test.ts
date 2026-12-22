@@ -32,6 +32,25 @@ describe('updateHold', () => {
     expect(actions.filter((a) => a === 'start')).toHaveLength(0);
     expect(state).toEqual(INITIAL_HOLD);
   });
+  it('a tap between two updates starts the game', () => {
+    expect(updateHold(INITIAL_HOLD, false, DT, true).action).toBe('start');
+  });
+  it('the release of the press that opened the menu does nothing, tapped or not', () => {
+    const opened = updateHold({ down: MENU_HOLD_SECONDS, opened: true }, true, DT).state;
+    expect(updateHold(opened, false, DT).action).toBe('none');
+    expect(updateHold({ down: 2, opened: true }, false, DT, true).action).toBe('none');
+  });
+  it('the 1.5 s are real time: the caller passes the frame time, not the slowed step', () => {
+    let state = INITIAL_HOLD;
+    let action: HoldAction = 'none';
+    for (let i = 0; i < 90 && action !== 'menu'; i++) {
+      const r = updateHold(state, true, 1 / 60);
+      state = r.state;
+      action = r.action;
+    }
+    expect(action).toBe('menu');
+    expect(state.down).toBeCloseTo(1.5, 5);
+  });
   it('idle does nothing', () => {
     expect(updateHold(INITIAL_HOLD, false, DT).action).toBe('none');
   });
