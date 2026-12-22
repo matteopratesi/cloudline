@@ -1,0 +1,127 @@
+// SPDX-License-Identifier: Apache-2.0
+import { describe, expect, it } from 'vitest';
+import {
+  BALLOON_R, FIELD_H, GATE_POINTS, GATE_WIDTH, INVULNERABLE_SECONDS, OVER_LOCK_SECONDS, OVER_TO_TITLE_SECONDS,
+  READY_SECONDS, ROUND_SECONDS, START_Y, STAR_POINTS,
+} from './config';
+import type { Course, Gate } from './course';
+import { createState, type GameState, type StepInput } from './state';
+import { step } from './step';
+
+const DT = 1 / 60;
+const NONE: StepInput = { held: [false], pressed: [false] };
+const HOLD: StepInput = { held: [true], pressed: [false] };
+const PRESS: StepInput = { held: [true], pressed: [true] };
+
+function run(state: GameState, input: StepInput, seconds: number): GameState {
+  let s = state;
+  for (let i = 0; i < Math.round(seconds / DT); i++) s = step(s, input, DT);
+  return s;
+}
+
+function playing(seed = 1): GameState {
+  return run(step(createState(seed), PRESS, DT), NONE, READY_SECONDS);
+}
+
+function gateAt(x: number, center: number, half: number): Gate {
+  return {
+    x, center, half,
+    building: { x, y: center + half, w: GATE_WIDTH, h: FIELD_H - center - half },
+    cloud: { x, y: 0, w: GATE_WIDTH, h: center - half },
+  };
+}
+
+function withCourse(s: GameState, gates: Gate[], stars: Course['stars'] = []): GameState {
+  const course = { seed: 0, gates, stars };
+  return {
+    ...s,
+    course,
+    balloons: s.balloons.map((b) => ({ ...b, hitGates: gates.map(() => false), starsTaken: stars.map(() => false) })),
+  };
+}
+
+describe('step', () => {
+  it('is deterministic', () => {
+    expect(run(playing(5), HOLD, 3)).toEqual(run(playing(5), HOLD, 3));
+  });
+  it('rises while held and sinks when released', () => {
+    const s = playing();
+    expect(run(s, HOLD, 0.3).balloons[0]?.y).toBeLessThan(START_Y);
+    expect(run(s, NONE, 0.3).balloons[0]?.y).toBeGreaterThan(START_Y);
+  });
+  it('stops at the borders without a hit', () => {
+    const top = run(withCourse(playing(), []), HOLD, 3).balloons[0];
+    expect(top?.y).toBe(BALLOON_R);
+    expect(top?.vy).toBe(0);
+    const bottom = run(withCourse(playing(), []), NONE, 3).balloons[0];
+    expect(bottom?.y).toBe(FIELD_H - BALLOON_R);
+    expect(bottom?.invuln).toBe(0);
+  });
+  it('ends the round after 45 seconds', () => {
+    const s = playing();
+    expect(run(s, NONE, ROUND_SECONDS - 0.1).phase).toBe('playing');
+    expect(run(s, NONE, ROUND_SECONDS + 0.05).phase).toBe('over');
+  });
+  it('a hit resets multiplier and streak and gives invulnerability; a hit gate scores nothing', () => {
+    let s = withCourse(playing(), [gateAt(40, 20, 7)]);
+    s = { ...s, balloons: s.balloons.map((b) => ({ ...b, mult: 3, streak: 7, y: 70 })) };
+    s = run(s, NONE, 0.5);
+    const b = s.balloons[0];
+    expect(b?.mult).toBe(1);
+    expect(b?.streak).toBe(0);
+    expect(b?.invuln).toBeGreaterThan(0);
+    expect(b?.invuln).toBeLessThanOrEqual(INVULNERABLE_SECONDS);
+    expect(b?.hitGates[0]).toBe(true);
+    s = run(s, NONE, 1);
+    expect(s.balloons[0]?.nextGate).toBe(1);
+    expect(s.balloons[0]?.score).toBe(0);
+  });
+  it('a clean gate scores and the multiplier grows every 3 gates up to 5', () => {
+    const gates = Array.from({ length: 20 }, (_, i) => gateAt(40 + i * 40, 45, 20));
+    let s = withCourse(playing(), gates);
+    const mults: number[] = [];
+    for (let i = 0; i < 2000 && s.balloons[0]!.nextGate < 20; i++) {
+      const before = s.balloons[0]!.nextGate;
+      const held = s.balloons[0]!.y > 45;
+      s = step(s, { held: [held], pressed: [false] }, DT);
+      if (s.balloons[0]!.nextGate > before) mults.push(s.balloons[0]!.mult);
+    }
+    expect(mults.slice(0, 7)).toEqual([1, 1, 2, 2, 2, 3, 3]);
+    expect(Math.max(...mults)).toBe(5);
+    expect(s.balloons[0]!.cleanGates).toBe(20);
+    expect(s.balloons[0]!.score).toBeGreaterThanOrEqual(GATE_POINTS * 20);
+  });
+  it('takes a star only once', () => {
+    let s = withCourse(playing(), [], [{ x: 33, y: START_Y }]);
+    s = run(s, NONE, 0.2);
+    expect(s.balloons[0]?.score).toBe(STAR_POINTS);
+    s = { ...s, balloons: s.balloons.map((b) => ({ ...b, y: START_Y, vy: 0 })), x: 30 };
+    s = step(s, NONE, DT);
+    expect(s.balloons[0]?.score).toBe(STAR_POINTS);
+  });
+});
+
+describe('phases', () => {
+  it('goes title -> ready -> playing', () => {
+    let s = createState(1);
+    expect(step(s, NONE, DT).phase).toBe('title');
+    s = step(s, PRESS, DT);
+    expect(s.phase).toBe('ready');
+    s = run(s, HOLD, READY_SECONDS / 2);
+    expect(s.balloons[0]?.y).toBe(START_Y);
+    expect(run(s, NONE, READY_SECONDS).phase).toBe('playing');
+  });
+  it('locks keys in over, restarts with a new course, and returns to the title when idle', () => {
+    const over = run(playing(), NONE, ROUND_SECONDS + 0.05);
+    expect(over.phase).toBe('over');
+    const locked = run(over, PRESS, OVER_LOCK_SECONDS / 2);
+    expect(locked.phase).toBe('over');
+    const afterLock = run(over, NONE, OVER_LOCK_SECONDS + 0.05);
+    const again = step({ ...afterLock, nextSeed: 99 }, PRESS, DT);
+    expect(again.phase).toBe('ready');
+    expect(again.course.seed).toBe(99);
+    expect(again.balloons[0]?.score).toBe(0);
+    expect(run(over, NONE, OVER_TO_TITLE_SECONDS + 0.1).phase).toBe('title');
+    expect(run(over, NONE, OVER_TO_TITLE_SECONDS - 1).phase).toBe('over');
+  });
+});
