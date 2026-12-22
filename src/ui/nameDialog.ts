@@ -151,7 +151,11 @@ export function createNameDialog(config: NameDialogConfig): NameDialog {
   };
   const onFocus = (): void => scan.stopScan();
   const onCancel = (e: Event): void => e.preventDefault();
-  const onClosed = (): void => finish(cleanName(input.value));
+  // A `close` that arrives while the dialog is open again belongs to the previous request.
+  const onClosed = (): void => {
+    if (dialog.open) return;
+    finish(cleanName(input.value));
+  };
 
   window.addEventListener('keydown', onKeyDown, true);
   dialog.addEventListener('pointerdown', onPointerDown);

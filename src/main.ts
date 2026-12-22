@@ -228,7 +228,7 @@ function frame(now: number): void {
   }
   render(ctx, state, width, height, heldNow(), {
     dpr, touch, time: now / 1000, best: bestToday(), board: topToday(scores, localDay(Date.now())), fresh, theme: themeFor(options.contrast), reducedMotion: options.reducedMotion,
-    getReady: resume > 0, control: options.control,
+    getReady: resume > 0, control: options.control, naming: naming.isOpen(),
   });
   frameId = requestAnimationFrame(frame);
 }

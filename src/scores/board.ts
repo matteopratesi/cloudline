@@ -57,7 +57,24 @@ export function formatPoints(value: number): string {
   return String(value).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 }
 
-/** One board row, for example `#1  FALCON  1,250` or `#4  KITE  900 75%`. */
+/** The pieces of a board row, one per column; `pct` is empty at full speed. */
+export interface RowParts {
+  readonly rank: string;
+  readonly name: string;
+  readonly points: string;
+  readonly pct: string;
+}
+
+export function rowParts(rank: number, s: Score): RowParts {
+  return {
+    rank: `#${rank}`,
+    name: s.name,
+    points: formatPoints(s.score),
+    pct: s.speed === 1 ? '' : `${Math.round(s.speed * 100)}%`,
+  };
+}
+
+/** One board row as a single text, for example `#1  FALCON  1,250` or `#4  KITE  900 75%`. */
 export function formatRow(rank: number, s: Score): string {
   const slow = s.speed === 1 ? '' : ` ${Math.round(s.speed * 100)}%`;
   return `#${rank}  ${s.name}  ${formatPoints(s.score)}${slow}`;

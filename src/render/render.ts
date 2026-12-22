@@ -8,7 +8,8 @@ import type { Control } from '../options/options';
 import { restartReady } from '../game/step';
 import { gateTally, winnerOf, type Balloon, type GameState } from '../game/state';
 import { layout, MIN_FONT, type Layout } from './layout';
-import { formatRow } from '../scores/board';
+import { formatPoints, TOP_SIZE } from '../scores/board';
+import { drawRowColumns, measureColumns } from './rows';
 import type { Score } from '../scores/score';
 import type { Theme } from './theme';
 
@@ -30,6 +31,8 @@ export interface RenderOptions {
   readonly getReady: boolean;
   /** Chosen control, for the instructions. */
   readonly control: Control;
+  /** The name dialog is open over the score screen. */
+  readonly naming: boolean;
 }
 
 interface View {
@@ -245,6 +248,7 @@ function drawHud(ctx: CanvasRenderingContext2D, state: GameState, lay: Layout, w
     ctx.fillRect(0, 0, w, lay.panelH);
   }
   if (first !== undefined && state.phase !== 'title') {
+    const timed = state.phase === 'playing' || state.phase === 'ready';
     const pad = portrait ? Math.max(10, (lay.panelH - size * 2.2) / 2) : 10;
     const text = (t: string, x: number, y: number, sz: number, align: CanvasTextAlign): void => {
       if (portrait) drawText(ctx, t, x, y, sz, align, 'top', '#ffffff', PANEL);
@@ -256,8 +260,8 @@ function drawHud(ctx: CanvasRenderingContext2D, state: GameState, lay: Layout, w
     if (second !== undefined) {
       text(`${second.score}`, w - 12, pad, size, 'right');
       text(`×${second.mult}`, w - 12, pad + size * 1.2, size * 0.8, 'right');
-      text(`${Math.max(0, left)}`, w / 2, pad, size, 'center');
-    } else {
+      if (timed) text(`${Math.max(0, left)}`, w / 2, pad, size, 'center');
+    } else if (timed) {
       text(`${Math.max(0, left)}`, w - 12, pad, size, 'right');
     }
   }
@@ -275,39 +279,69 @@ function drawHud(ctx: CanvasRenderingContext2D, state: GameState, lay: Layout, w
   }
 }
 
+/** Room kept free at the bottom in landscape for the "Options" button (44 px tall, 12 px from the edge). */
+const OPTIONS_RESERVED = 60;
+
+interface OverSizes {
+  readonly hs: number;
+  readonly ms: number;
+  readonly line: number;
+  readonly rs: number;
+  readonly rowH: number;
+  readonly top: number;
+  readonly bottom: number;
+}
+
+/** Sizes of the score screen scaled by `f`; `bottom` is where the restart hint ends. */
+function overSizes(v: View, players: number, f: number): OverSizes {
+  const big = Math.max(MIN_FONT, 9 * v.s);
+  const fit = (n: number): number => Math.max(MIN_FONT, n * f);
+  const hs = fit(Math.min(big * 0.8, v.h * 0.07));
+  const ms = fit(Math.min(4 * v.s, v.h * 0.04, v.w * 0.06));
+  const line = Math.max(MIN_FONT, ms * 0.9);
+  const rs = fit(Math.min(v.h * 0.04, v.w * 0.045, 28));
+  const rowH = rs * 1.4;
+  const top = v.portrait ? v.panelH + 8 : v.h * 0.04 * f;
+  const bottom = top + hs * 1.3 + ms * 1.3 + players * line * 1.3 + ms * 0.3 + TOP_SIZE * rowH + ms * 0.3 + line * 1.3;
+  return { hs, ms, line, rs, rowH, top, bottom };
+}
+
 /** Score screen: result, best of today, gates, today's board and the restart hint, stacked from the top. */
 function drawOver(ctx: CanvasRenderingContext2D, v: View, state: GameState, o: RenderOptions): void {
   if (state.balloons[0] === undefined) return;
   const many = state.balloons.length > 1;
   const win = winnerOf(state.balloons);
   const cx = v.w / 2;
-  const big = Math.max(MIN_FONT, 9 * v.s);
-  const hs = Math.max(MIN_FONT, Math.min(big * 0.8, v.h * 0.07));
-  const ms = Math.max(MIN_FONT, Math.min(4 * v.s, v.h * 0.04, v.w * 0.06));
-  const rs = Math.max(MIN_FONT, Math.min(v.h * 0.04, v.w * 0.045, 28));
+  const limit = v.portrait ? v.h : v.h - OPTIONS_RESERVED;
+  const rowsShown = Math.min(TOP_SIZE, o.board.length);
+  let f = 1;
+  let z = overSizes(v, state.balloons.length, f);
+  while (f > 0.3 && z.bottom - (TOP_SIZE - rowsShown) * z.rowH > limit) {
+    f -= 0.05;
+    z = overSizes(v, state.balloons.length, f);
+  }
+  const { hs, ms, line, rs, rowH } = z;
   const dt = (text: string, y: number, size: number): void =>
     drawText(ctx, text, cx, y, size, 'center', 'top', v.theme.text, v.theme.textOutline);
-  let y = v.portrait ? v.panelH + 8 : v.h * 0.04;
-  const head = many ? (win === null ? 'Draw' : `Player ${win + 1} wins`) : `Score ${state.balloons[0].score}`;
+  let y = z.top;
+  const head = many ? (win === null ? 'Draw' : `Player ${win + 1} wins`) : `Score ${formatPoints(state.balloons[0].score)}`;
   dt(head, y, hs);
   y += hs * 1.3;
-  dt(`Best today ${o.best}`, y, ms);
+  if (!o.naming) dt(`Best today ${formatPoints(o.best)}`, y, ms);
   y += ms * 1.3;
   state.balloons.forEach((p, i) => {
     const tally = gateTally(p);
-    const line = many
-      ? `Player ${i + 1}: ${p.score}   Gates ${tally.clean} / ${tally.passed}`
+    const text = many
+      ? `Player ${i + 1}: ${formatPoints(p.score)}   Gates ${tally.clean} / ${tally.passed}`
       : `Gates ${tally.clean} / ${tally.passed}`;
-    dt(line, y, ms * 0.9);
-    y += ms * 1.2;
+    dt(text, y, line);
+    y += line * 1.3;
   });
   y += ms * 0.3;
   if (o.board.length > 0) {
-    const rowH = rs * 1.4;
-    ctx.font = `bold ${rs}px system-ui, sans-serif`;
-    const texts = o.board.map((s, i) => formatRow(i + 1, s));
+    const cols = measureColumns(ctx, o.board, rs);
     const marker = rs * 1.3;
-    const bw = Math.min(v.w - 8, Math.max(...texts.map((t) => ctx.measureText(t).width)) + marker + rs * 1.2);
+    const bw = Math.min(v.w - 8, cols.total + marker + rs * 1.2);
     const left = cx - bw / 2;
     o.board.forEach((s, i) => {
       const top = y + i * rowH;
@@ -318,18 +352,18 @@ function drawOver(ctx: CanvasRenderingContext2D, v: View, state: GameState, o: R
         ctx.strokeStyle = '#ffd23f';
         ctx.lineWidth = 3;
         ctx.strokeRect(left + 1.5, top + 1.5, bw - 3, rowH - 6);
+        ctx.font = `bold ${rs}px system-ui, sans-serif`;
+        ctx.textBaseline = 'middle';
+        ctx.textAlign = 'left';
+        ctx.fillStyle = '#ffd23f';
+        ctx.fillText('\u25BA', left + rs * 0.4, top + (rowH - 3) / 2);
       }
-      ctx.font = `bold ${rs}px system-ui, sans-serif`;
-      ctx.textBaseline = 'middle';
-      ctx.textAlign = 'left';
-      ctx.fillStyle = isNew ? '#ffd23f' : '#ffffff';
-      if (isNew) ctx.fillText('\u25BA', left + rs * 0.4, top + (rowH - 3) / 2);
-      ctx.fillStyle = '#ffffff';
-      ctx.fillText(texts[i] as string, left + marker, top + (rowH - 3) / 2);
+      drawRowColumns(ctx, i + 1, s, cols, left + marker, top + (rowH - 3) / 2, rs, isNew ? '#ffd23f' : '#ffffff');
     });
-    y += o.board.length * rowH + ms * 0.3;
+    y += o.board.length * rowH;
   }
-  if (restartReady(state.t, state.idle)) dt(o.touch ? 'Tap to play again' : 'Press to play again', y, ms * 0.9);
+  y += ms * 0.3;
+  if (!o.naming && restartReady(state.t, state.idle)) dt(o.touch ? 'Tap to play again' : 'Press to play again', y, line);
 }
 
 function drawOverlay(ctx: CanvasRenderingContext2D, v: View, state: GameState, o: RenderOptions): void {

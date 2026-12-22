@@ -71,6 +71,8 @@ describe('entries', () => {
   it('names: 1 to 10 of A-Z 0-9 space hyphen, capitals, ??? when skipped', () => {
     expect(cleanName('  luca-2 ')).toBe('LUCA-2');
     expect(cleanName('abcdefghijklmno')).toBe('ABCDEFGHIJ');
+    expect(cleanName('Zoé')).toBe('ZOE');
+    expect(cleanName('Ça Été')).toBe('CA ETE');
     expect(cleanName('')).toBe('???');
     expect(cleanName('!!!')).toBe('???');
     expect(isValidName('A B-1')).toBe(true);

@@ -33,9 +33,9 @@ export function isValidName(value: unknown): value is string {
   return value.length >= 1 && value.length <= MAX_NAME_LENGTH && NAME_CHARS.test(value);
 }
 
-/** Uppercases and drops forbidden characters; does not cut or trim. */
+/** Takes accents off, uppercases and drops forbidden characters; does not cut or trim. */
 export function filterName(raw: string): string {
-  return raw.toUpperCase().replace(/[^A-Z0-9 -]/g, '');
+  return raw.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9 -]/g, '');
 }
 
 /** Clean name from typed text: filtered, trimmed, at most 10 characters; empty becomes `???`. */
