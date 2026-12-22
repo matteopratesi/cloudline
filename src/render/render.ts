@@ -4,7 +4,7 @@ import {
   LEVEL_SECONDS, MIN_VIEW_W, OVER_LOCK_SECONDS, ROUND_SECONDS, STAR_R,
 } from '../game/config';
 import type { Cloud, Rect } from '../game/course';
-import type { Balloon, GameState } from '../game/state';
+import { gateTally, type Balloon, type GameState } from '../game/state';
 
 export interface RenderOptions {
   readonly dpr: number;
@@ -184,7 +184,8 @@ function drawOverlay(ctx: CanvasRenderingContext2D, v: View, state: GameState, o
       if (b === undefined) break;
       drawText(ctx, `Score ${b.score}`, cx, cy - big, big * 0.8, 'center', 'middle');
       drawText(ctx, `Best today ${o.best}`, cx, cy - mid * 0.1, mid, 'center', 'middle');
-      drawText(ctx, `Gates ${b.cleanGates} / ${state.course.gates.length}`, cx, cy + mid * 1.3, mid, 'center', 'middle');
+      const tally = gateTally(b);
+      drawText(ctx, `Gates ${tally.clean} / ${tally.passed}`, cx, cy + mid * 1.3, mid, 'center', 'middle');
       if (state.t >= OVER_LOCK_SECONDS) drawText(ctx, again, cx, cy + mid * 3, small, 'center', 'middle');
       break;
     }

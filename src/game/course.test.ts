@@ -10,8 +10,15 @@ const SEEDS = Array.from({ length: 50 }, (_, i) => i + 1);
 
 describe('generateCourse', () => {
   it('is the same for the same seed and differs between seeds', () => {
-    expect(generateCourse(7)).toEqual(generateCourse(7));
-    expect(generateCourse(7)).not.toEqual(generateCourse(8));
+    const parts = (seed: number) => {
+      const { gates, stars, clouds, extraClouds } = generateCourse(seed);
+      return { gates, stars, clouds, extraClouds };
+    };
+    expect(parts(7)).toEqual(parts(7));
+    expect(parts(7)).not.toEqual(parts(8));
+    expect(parts(7).gates).not.toEqual(parts(8).gates);
+    expect(parts(7).stars).not.toEqual(parts(8).stars);
+    expect(parts(7).clouds).not.toEqual(parts(8).clouds);
   });
   it('places gates from FIRST_GATE_X every GATE_SPACING while x < COURSE_LENGTH', () => {
     const { gates } = generateCourse(3);

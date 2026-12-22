@@ -71,3 +71,8 @@ export function createState(seed: number, players = 1): GameState {
     balloons: Array.from({ length: players }, () => createBalloon(course)),
   };
 }
+
+/** Gates passed by the balloon (hit ones included) and those passed without a hit. */
+export function gateTally(b: Balloon): { readonly passed: number; readonly clean: number } {
+  return { passed: b.nextGate, clean: b.cleanGates };
+}

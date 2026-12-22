@@ -5,7 +5,7 @@ import {
   READY_SECONDS, ROUND_SECONDS, START_Y, STAR_POINTS,
 } from './config';
 import type { Cloud, Course, Gate } from './course';
-import { createState, type GameState, type StepInput } from './state';
+import { createState, gateTally, type GameState, type StepInput } from './state';
 import { cloudHit, step } from './step';
 
 const DT = 1 / 60;
@@ -147,6 +147,16 @@ describe('levels and gate count', () => {
     expect(run(s, NONE, 15.05).level).toBe(2);
     expect(run(s, NONE, 29.9).level).toBe(2);
     expect(run(s, NONE, 30.05).level).toBe(3);
+  });
+  it('counts passed gates including hit ones, not those beyond the finish', () => {
+    const over = run(withCourse(playing(7), [...playing(7).course.gates]), HOLD, ROUND_SECONDS + 0.05);
+    const b = over.balloons[0]!;
+    const { passed, clean } = gateTally(b);
+    const expected = over.course.gates.filter((g) => g.x + GATE_WIDTH + BALLOON_R < over.x).length;
+    expect(passed).toBe(expected);
+    expect(passed).toBeLessThan(over.course.gates.length);
+    expect(clean).toBe(b.cleanGates);
+    expect(clean).toBeLessThan(passed);
   });
 });
 
