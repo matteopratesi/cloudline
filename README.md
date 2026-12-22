@@ -17,6 +17,30 @@ Hold any button to rise. Let go to sink. Forty-five seconds among the rooftops a
 - Touch
 - Any gamepad button
 
+## Accessibility
+
+Press the **Options** button (always visible: bottom centre in landscape, top centre of the panel in portrait) or **Escape** to open the options menu; the game pauses while it is open. Changes show at once and are saved in the browser.
+
+- **Speed:** 100%, 75% or 50%.
+- **Control:** hold to rise, or press to switch (every press flips between rising and sinking).
+- **High contrast:** black sky, yellow buildings, white clouds, cyan stars. Starts on if the system asks for more contrast.
+- **Reduced motion:** the far skyline and the title clouds stand still. Starts on if the system asks for reduced motion.
+- **Players:** 1 or 2 (not saved; changing it during a round returns to the title).
+
+Tab, Enter and Space work as on any page. Closing the menu in the middle of a round gives one second of "Get ready".
+
+**With one button only:** on the title, release the button within 1.5 s to start the game. Hold it for 1.5 s to open the menu in scanning mode: the focus moves to the next entry every 1.5 s, and any press (keyboard, gamepad, touch outside the entries) activates the focused one. Use "Close" to go back.
+
+## Two players
+
+Choose "Players: 2" in the menu. Both balloons fly the same course, player 2 a little behind player 1; the player 2 balloon is blue with horizontal bands, and each balloon has its number above it.
+
+- **Keyboard:** player 2 has Enter, the arrow keys, the numeric keypad, Backspace and the right-hand letters (Y U I O P H J K L N M). Player 1 has every other key, Space included.
+- **Touch and mouse:** the left half of the screen is player 1, the right half is player 2; several fingers work together.
+- **Gamepad:** the first connected pad is player 1, the second is player 2.
+
+The higher score wins; equal scores are a draw.
+
 ## Run locally
 
 Requires Node 26.
@@ -30,7 +54,7 @@ npm run build
 
 ## Status
 
-First playable version. Two-player mode, accessibility options, leaderboard and booth mode come next.
+Playable, with accessibility options and a two-player mode. Leaderboard, sounds and booth mode come next.
 
 ## License
 

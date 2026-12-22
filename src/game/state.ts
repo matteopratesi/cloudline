@@ -76,3 +76,10 @@ export function createState(seed: number, players = 1): GameState {
 export function gateTally(b: Balloon): { readonly passed: number; readonly clean: number } {
   return { passed: b.nextGate, clean: b.cleanGates };
 }
+
+/** Index of the balloon with the highest score; null for a draw (or nobody). */
+export function winnerOf(balloons: readonly Balloon[]): number | null {
+  const top = Math.max(...balloons.map((b) => b.score));
+  const winners = balloons.flatMap((b, i) => (b.score === top ? [i] : []));
+  return winners.length === 1 ? (winners[0] as number) : null;
+}
