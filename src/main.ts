@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
+import { soundEvents } from './audio/events';
+import { createSound } from './audio/synth';
 import { createButton } from './input/button';
 import { INITIAL_HOLD, updateHold, type HoldState } from './input/hold';
 import { nextSwitchHeld } from './input/switch';
@@ -6,7 +8,7 @@ import { createState, type GameState } from './game/state';
 import { step } from './game/step';
 import {
   browserStorage, contrastLabel, controlLabel, initialOptions, loadOptions, motionLabel, nextControl, nextSpeed,
-  nextPlayers, playersLabel, saveOptions, speedLabel, systemPreferences, toggleContrast, toggleReducedMotion, type Options, type Players,
+  nextPlayers, playersLabel, saveOptions, speedLabel, systemPreferences, toggleContrast, toggleReducedMotion, toggleSound, soundLabel, type Options, type Players,
 } from './options/options';
 import { layout } from './render/layout';
 import { render } from './render/render';
@@ -29,7 +31,12 @@ const pickSeed = (): number => fixedSeed ?? Math.floor(Math.random() * 0x1000000
 
 const storage = browserStorage();
 let options: Options = loadOptions(storage, initialOptions(systemPreferences()));
+const sound = createSound();
+sound.setOn(options.sound);
+const unlock = (): void => sound.unlock();
+for (const type of ['keydown', 'pointerdown', 'pointerup']) window.addEventListener(type, unlock, true);
 function change(next: Options): void {
+  sound.setOn(next.sound);
   if (next.control !== options.control) switchHeld = [false, false];
   options = next;
   saveOptions(storage, options);
@@ -67,7 +74,9 @@ const menu = createOptionsMenu({
     { text: () => controlLabel(options), activate: () => change(nextControl(options)) },
     { text: () => contrastLabel(options), activate: () => change(toggleContrast(options)) },
     { text: () => motionLabel(options), activate: () => change(toggleReducedMotion(options)) },
+    { text: () => soundLabel(options), activate: () => change(toggleSound(options)) },
   ],
+  onScan: () => sound.play('focus'),
   onOpen: () => {
     button.takePressed();
   },
@@ -110,6 +119,7 @@ function advance(): void {
   const held = heldNow();
   state = step({ ...state, nextSeed }, { held, pressed: state.balloons.map((_, i) => i === 0 && pressed) }, STEP_SECONDS);
   if (state.phase === 'ready' && prev.phase !== 'ready') nextSeed = pickSeed();
+  for (const id of soundEvents(prev, state)) sound.play(id);
   if (state.phase === 'over' && prev.phase !== 'over') best = Math.max(best, ...state.balloons.map((b) => b.score));
 }
 
@@ -155,6 +165,7 @@ function dispose(): void {
   cancelAnimationFrame(frameId);
   button.dispose();
   menu.dispose();
+  for (const type of ['keydown', 'pointerdown', 'pointerup']) window.removeEventListener(type, unlock, true);
   window.removeEventListener('resize', resize);
 }
 

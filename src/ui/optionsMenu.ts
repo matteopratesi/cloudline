@@ -13,6 +13,8 @@ export interface OptionsMenuConfig {
   readonly items: readonly MenuItem[];
   readonly onOpen: () => void;
   readonly onClose: () => void;
+  /** The scan moved the focus on its own. */
+  readonly onScan?: () => void;
 }
 
 export interface OptionsMenu {
@@ -98,7 +100,10 @@ export function createOptionsMenu(config: OptionsMenuConfig): OptionsMenu {
   }
   function startTimer(): void {
     stopTimer();
-    if (scanning) timer = setInterval(() => setFocus(nextFocus(focused, buttons.length)), SCAN_SECONDS * 1000);
+    if (scanning) timer = setInterval(() => {
+      setFocus(nextFocus(focused, buttons.length));
+      config.onScan?.();
+    }, SCAN_SECONDS * 1000);
   }
   function activate(i: number): void {
     const item = items[i];
