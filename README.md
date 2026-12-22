@@ -19,7 +19,7 @@ Hold any button to rise. Let go to sink. Forty-five seconds among the rooftops a
 
 ## Accessibility
 
-Press the **Options** button (bottom right, always visible) or **Escape** to open the options menu; the game pauses while it is open. Changes show at once and are saved in the browser.
+Press the **Options** button (always visible: bottom centre in landscape, top centre of the panel in portrait) or **Escape** to open the options menu; the game pauses while it is open. Changes show at once and are saved in the browser.
 
 - **Speed:** 100%, 75% or 50%.
 - **Control:** hold to rise, or press to switch (every press flips between rising and sinking).
@@ -33,7 +33,7 @@ Tab, Enter and Space work as on any page. Closing the menu in the middle of a ro
 
 ## Two players
 
-Choose "Players: 2" in the menu. Both balloons fly the same course; the player 2 balloon is blue with horizontal bands, and each balloon has its number above it.
+Choose "Players: 2" in the menu. Both balloons fly the same course, player 2 a little behind player 1; the player 2 balloon is blue with horizontal bands, and each balloon has its number above it.
 
 - **Keyboard:** player 2 has Enter, the arrow keys, the numeric keypad, Backspace and the right-hand letters (Y U I O P H J K L N M). Player 1 has every other key, Space included.
 - **Touch and mouse:** the left half of the screen is player 1, the right half is player 2; several fingers work together.
