@@ -6,7 +6,7 @@ import { createState, type GameState } from './game/state';
 import { step } from './game/step';
 import {
   browserStorage, contrastLabel, controlLabel, initialOptions, loadOptions, motionLabel, nextControl, nextSpeed,
-  saveOptions, speedLabel, systemPreferences, toggleContrast, toggleReducedMotion, type Options,
+  nextPlayers, playersLabel, saveOptions, speedLabel, systemPreferences, toggleContrast, toggleReducedMotion, type Options, type Players,
 } from './options/options';
 import { render } from './render/render';
 import { themeFor } from './render/theme';
@@ -28,13 +28,14 @@ const pickSeed = (): number => fixedSeed ?? Math.floor(Math.random() * 0x1000000
 const storage = browserStorage();
 let options: Options = loadOptions(storage, initialOptions(systemPreferences()));
 function change(next: Options): void {
-  if (next.control !== options.control) switchHeld = false;
+  if (next.control !== options.control) switchHeld = [false, false];
   options = next;
   saveOptions(storage, options);
 }
 
+let players: Players = 1;
 let nextSeed = pickSeed();
-let state: GameState = createState(nextSeed);
+let state: GameState = createState(nextSeed, players);
 let best = 0;
 let accumulator = 0;
 let last = performance.now();
@@ -42,13 +43,22 @@ let frameId = 0;
 let width = 0;
 let height = 0;
 let dpr = 1;
-let switchHeld = false;
+let switchHeld = [false, false];
 let hold: HoldState = INITIAL_HOLD;
 /** Seconds of "Get ready" left after the menu closed in the middle of a round. */
 let resume = 0;
 
 const menu = createOptionsMenu({
   items: [
+    {
+      text: () => playersLabel(players),
+      activate: () => {
+        players = nextPlayers(players);
+        button.setPlayers(players);
+        switchHeld = [false, false];
+        state = createState(nextSeed, players);
+      },
+    },
     { text: () => speedLabel(options), activate: () => change(nextSpeed(options)) },
     { text: () => controlLabel(options), activate: () => change(nextControl(options)) },
     { text: () => contrastLabel(options), activate: () => change(toggleContrast(options)) },
@@ -74,14 +84,19 @@ function resize(): void {
 resize();
 window.addEventListener('resize', resize);
 
+function heldNow(): boolean[] {
+  return options.control === 'switch' ? switchHeld.slice(0, players) : button.held();
+}
+
 function advance(): void {
   const prev = state;
-  const raw = button.takePressed();
-  let pressed = raw;
+  const raw = button.takePressedBy();
+  let pressed = raw.some(Boolean);
   if (state.phase === 'title') {
     const r = updateHold(hold, button.isHeld(), STEP_SECONDS);
     hold = r.state;
     pressed = r.action === 'start';
+    raw.fill(false);
     if (r.action === 'menu') {
       menu.open(true);
       return;
@@ -89,12 +104,12 @@ function advance(): void {
   } else {
     hold = INITIAL_HOLD;
   }
-  if (state.phase === 'playing') switchHeld = nextSwitchHeld(switchHeld, raw);
-  else switchHeld = false;
-  const held = options.control === 'switch' ? switchHeld : button.isHeld();
-  state = step({ ...state, nextSeed }, { held: [held], pressed: [pressed] }, STEP_SECONDS);
+  if (state.phase === 'playing') switchHeld = switchHeld.map((h, i) => nextSwitchHeld(h, raw[i] === true));
+  else switchHeld = [false, false];
+  const held = heldNow();
+  state = step({ ...state, nextSeed }, { held, pressed: state.balloons.map((_, i) => i === 0 && pressed) }, STEP_SECONDS);
   if (state.phase === 'ready' && prev.phase !== 'ready') nextSeed = pickSeed();
-  if (state.phase === 'over' && prev.phase !== 'over') best = Math.max(best, state.balloons[0]?.score ?? 0);
+  if (state.phase === 'over' && prev.phase !== 'over') best = Math.max(best, ...state.balloons.map((b) => b.score));
 }
 
 function frame(now: number): void {
@@ -115,8 +130,7 @@ function frame(now: number): void {
       advance();
     }
   }
-  const held = options.control === 'switch' ? switchHeld : button.isHeld();
-  render(ctx, state, width, height, held && state.phase === 'playing', {
+  render(ctx, state, width, height, heldNow(), {
     dpr, touch, time: now / 1000, best, theme: themeFor(options.contrast), reducedMotion: options.reducedMotion,
     getReady: resume > 0,
   });

@@ -102,3 +102,8 @@ export const speedLabel = (o: Options): string => `Speed: ${Math.round(o.speed *
 export const controlLabel = (o: Options): string => `Control: ${o.control === 'hold' ? 'hold' : 'press to switch'}`;
 export const contrastLabel = (o: Options): string => `High contrast: ${o.contrast ? 'on' : 'off'}`;
 export const motionLabel = (o: Options): string => `Reduced motion: ${o.reducedMotion ? 'on' : 'off'}`;
+
+/** Players are not stored: they apply from the next game. */
+export type Players = 1 | 2;
+export const nextPlayers = (n: Players): Players => (n === 1 ? 2 : 1);
+export const playersLabel = (n: Players): string => `Players: ${n}`;

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it } from 'vitest';
 import {
-  contrastLabel, controlLabel, initialOptions, loadOptions, motionLabel, nextControl, nextSpeed, OPTIONS_KEY,
+  contrastLabel, controlLabel, nextPlayers, playersLabel, initialOptions, loadOptions, motionLabel, nextControl, nextSpeed, OPTIONS_KEY,
   parseOptions, saveOptions, serializeOptions, speedLabel, toggleContrast, toggleReducedMotion,
 } from './options';
 
@@ -30,6 +30,12 @@ describe('options', () => {
     expect(controlLabel(nextControl(init))).toBe('Control: press to switch');
     expect(contrastLabel(init)).toBe('High contrast: off');
     expect(motionLabel(toggleReducedMotion(init))).toBe('Reduced motion: on');
+  });
+  it('players toggle between 1 and 2 and are not stored', () => {
+    expect(nextPlayers(1)).toBe(2);
+    expect(nextPlayers(2)).toBe(1);
+    expect(playersLabel(2)).toBe('Players: 2');
+    expect(serializeOptions(init)).not.toContain('players');
   });
   it('round-trips through the stored text', () => {
     const o = { speed: 0.5, control: 'switch', contrast: true, reducedMotion: true } as const;

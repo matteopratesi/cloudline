@@ -28,8 +28,8 @@ describe('themeFor', () => {
     expect(CONTRAST_THEME).toMatchObject({
       skyTop: '#000000', skyBottom: '#000000', skyline: null, building: '#ffd86b', windows: null,
       cloudBody: '#ffffff', cloudOutline: null, star: '#00e5ff', ground: '#4a4a4a', text: '#ffffff',
-      textOutline: '#000000', balloonOutline: '#ffffff', balloonOutlineW: 0.6,
+      textOutline: '#000000', balloonOutline: '#ffffff', balloonOutlineW: 0.6, p2Bands: ['#4da3ff', '#000000'],
     });
-    expect(NORMAL_THEME).toMatchObject({ starOutline: '#4a5a70', starOutlineW: 0.4 });
+    expect(NORMAL_THEME).toMatchObject({ p2Bands: ['#2f6fde', '#ffffff'], starOutline: '#4a5a70', starOutlineW: 0.4 });
   });
 });

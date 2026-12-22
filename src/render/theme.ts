@@ -19,6 +19,8 @@ export interface Theme {
   readonly balloonOutline: string | null;
   /** In world units. */
   readonly balloonOutlineW: number;
+  /** The two bands of player 2's balloon. */
+  readonly p2Bands: readonly [string, string];
 }
 
 export const NORMAL_THEME: Theme = {
@@ -37,6 +39,7 @@ export const NORMAL_THEME: Theme = {
   textOutline: '#ffffff',
   balloonOutline: null,
   balloonOutlineW: 0,
+  p2Bands: ['#2f6fde', '#ffffff'],
 };
 
 export const CONTRAST_THEME: Theme = {
@@ -55,6 +58,7 @@ export const CONTRAST_THEME: Theme = {
   textOutline: '#000000',
   balloonOutline: '#ffffff',
   balloonOutlineW: 0.6,
+  p2Bands: ['#4da3ff', '#000000'],
 };
 
 export const themeFor = (contrast: boolean): Theme => (contrast ? CONTRAST_THEME : NORMAL_THEME);

@@ -5,7 +5,7 @@ import {
   READY_SECONDS, ROUND_SECONDS, START_Y, STAR_POINTS,
 } from './config';
 import type { Cloud, Course, Gate } from './course';
-import { createState, gateTally, type GameState, type StepInput } from './state';
+import { createState, gateTally, winnerOf, type GameState, type StepInput } from './state';
 import { cloudHit, step } from './step';
 
 const DT = 1 / 60;
@@ -209,5 +209,50 @@ describe('score screen', () => {
     }
     s = run(s, NONE, OVER_QUIET_SECONDS + 0.05);
     expect(step(s, PRESS, DT).phase).toBe('ready');
+  });
+});
+
+describe('two players', () => {
+  const H2: StepInput = { held: [true, false], pressed: [false, false] };
+  const P2: StepInput = { held: [true, true], pressed: [true, false] };
+  function playing2(seed = 1): GameState {
+    return run(step(createState(seed, 2), P2, DT), { held: [false, false], pressed: [false, false] }, READY_SECONDS);
+  }
+  it('plays a deterministic round with independent balloons', () => {
+    const a = run(playing2(4), H2, ROUND_SECONDS + 0.05);
+    const b = run(playing2(4), H2, ROUND_SECONDS + 0.05);
+    expect(a).toEqual(b);
+    expect(a.phase).toBe('over');
+    expect(a.balloons).toHaveLength(2);
+    expect(a.balloons[0]).not.toEqual(a.balloons[1]);
+    expect(a.balloons[0]?.y).not.toBe(a.balloons[1]?.y);
+  });
+  it('a hit of player 1 does not touch player 2', () => {
+    let s = withCourse(playing2(), [gateAt(40, 45, 20)]);
+    s = { ...s, balloons: s.balloons.map((b, i) => ({ ...b, mult: 3, streak: 7, y: i === 0 ? 80 : 45 })) };
+    s = run(s, { held: [false, false], pressed: [false, false] }, 0.5);
+    const [p1, p2] = s.balloons;
+    expect(p1?.hitGates[0]).toBe(true);
+    expect(p1?.mult).toBe(1);
+    expect(p1?.invuln).toBeGreaterThan(0);
+    expect(p2?.hitGates[0]).toBe(false);
+    expect(p2?.mult).toBe(3);
+    expect(p2?.streak).toBe(7);
+    expect(p2?.invuln).toBe(0);
+  });
+  it('each balloon takes the stars on its own', () => {
+    let s = withCourse(playing2(), [], [{ x: 33, y: START_Y }]);
+    s = { ...s, balloons: s.balloons.map((b, i) => ({ ...b, y: i === 0 ? START_Y : 10 })) };
+    s = run(s, { held: [false, true], pressed: [false, false] }, 0.2);
+    expect(s.balloons[0]?.score).toBe(STAR_POINTS);
+    expect(s.balloons[1]?.score).toBe(0);
+    expect(s.balloons[1]?.starsTaken[0]).toBe(false);
+  });
+  it('picks the winner or a draw', () => {
+    const [a, b] = playing2().balloons as [GameState['balloons'][number], GameState['balloons'][number]];
+    expect(winnerOf([{ ...a, score: 30 }, { ...b, score: 20 }])).toBe(0);
+    expect(winnerOf([{ ...a, score: 10 }, { ...b, score: 20 }])).toBe(1);
+    expect(winnerOf([{ ...a, score: 20 }, { ...b, score: 20 }])).toBeNull();
+    expect(winnerOf([{ ...a, score: 0 }])).toBe(0);
   });
 });
