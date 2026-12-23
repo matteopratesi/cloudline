@@ -28,52 +28,65 @@ export function padsByPlayer(pads: readonly (PadLike | null)[], players: number)
   });
 }
 
-/** What the previous read saw, by pad `index`. */
+/** What the previous read saw, by pad `index` and button: `"pad:button"`. */
 export interface PadMemory {
-  /** Pads with a button down. */
-  readonly down: ReadonlySet<number>;
-  /** Pads that were down when the memory was reset: ignored until released. */
-  readonly ignored: ReadonlySet<number>;
+  /** Buttons that are down. */
+  readonly down: ReadonlySet<string>;
+  /** Buttons that were down when the memory was reset: ignored until released. */
+  readonly ignored: ReadonlySet<string>;
 }
 
 export const EMPTY_PADS: PadMemory = { down: new Set(), ignored: new Set() };
 
-type Connected = { readonly id: number; readonly down: boolean };
+type Connected = { readonly id: number; readonly buttons: readonly boolean[] };
 
 function connectedPads(pads: readonly (PadLike | null)[]): Connected[] {
   const out: Connected[] = [];
   pads.forEach((pad, pos) => {
-    if (pad !== null && pad.connected) out.push({ id: pad.index ?? pos, down: isDown(pad) });
+    if (pad !== null && pad.connected) out.push({ id: pad.index ?? pos, buttons: pad.buttons.map((b) => b.pressed) });
   });
   return out;
 }
 
+const downKeys = (pads: readonly Connected[]): Set<string> => {
+  const keys = new Set<string>();
+  for (const p of pads) p.buttons.forEach((on, i) => on && keys.add(`${p.id}:${i}`));
+  return keys;
+};
+
 /** Memory for pads read now: whatever is down is held and pressed, and ignored until it is released. */
 export function resetPads(pads: readonly (PadLike | null)[]): PadMemory {
-  const down = new Set(connectedPads(pads).filter((p) => p.down).map((p) => p.id));
+  const down = downKeys(connectedPads(pads));
   return { down, ignored: new Set(down) };
 }
 
 /**
- * One read of the pads. A new press is a pad going from up to down, tracked by
- * its own `index`, so players changing pads do not turn a held button into a press.
+ * One read of the pads. A new press is a button going from up to down, tracked
+ * by its pad `index` and its own number, so every button counts, even with
+ * another one already down, and players changing pads do not turn a held
+ * button into a press.
  */
 export function readPads(
   memory: PadMemory,
   pads: readonly (PadLike | null)[],
   players: number,
-): { readonly held: boolean[]; readonly presses: boolean[]; readonly memory: PadMemory } {
+): { readonly held: boolean[]; readonly presses: number[]; readonly memory: PadMemory } {
   const connected = connectedPads(pads);
-  const down = new Set(connected.filter((p) => p.down).map((p) => p.id));
-  const ignored = new Set([...memory.ignored].filter((id) => down.has(id)));
-  const active = (p: Connected | undefined): boolean => p !== undefined && p.down && !ignored.has(p.id);
-  const fresh = (p: Connected | undefined): boolean => active(p) && p !== undefined && !memory.down.has(p.id);
+  const down = downKeys(connected);
+  const ignored = new Set([...memory.ignored].filter((k) => down.has(k)));
+  const active = (p: Connected): string[] =>
+    [...downKeys([p])].filter((k) => !ignored.has(k));
+  const fresh = (p: Connected): number => active(p).filter((k) => !memory.down.has(k)).length;
   const next: PadMemory = { down, ignored };
   if (players <= 1) {
-    return { held: [connected.some(active)], presses: [connected.some(fresh)], memory: next };
+    return { held: [connected.some((p) => active(p).length > 0)], presses: [connected.reduce((n, p) => n + fresh(p), 0)], memory: next };
   }
   const slots = Array.from({ length: players }, (_, i) => connected[i]);
-  return { held: slots.map(active), presses: slots.map(fresh), memory: next };
+  return {
+    held: slots.map((p) => p !== undefined && active(p).length > 0),
+    presses: slots.map((p) => (p === undefined ? 0 : fresh(p))),
+    memory: next,
+  };
 }
 
 export function browserPads(): readonly (PadLike | null)[] {

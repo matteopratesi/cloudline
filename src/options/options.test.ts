@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   contrastLabel, controlLabel, nextPlayers, playersLabel, initialOptions, loadOptions, motionLabel, nextControl, nextSpeed, OPTIONS_KEY,
-  parseOptions, saveOptions, serializeOptions, speedLabel, toggleContrast, toggleReducedMotion,
+  parseOptions, saveOptions, serializeOptions, speedLabel, toggleContrast, toggleReducedMotion, toggleSound, soundLabel,
 } from './options';
 
 const init = initialOptions({ contrast: false, reducedMotion: false });
@@ -10,7 +10,7 @@ const init = initialOptions({ contrast: false, reducedMotion: false });
 describe('options', () => {
   it('starts from the system preferences', () => {
     const o = initialOptions({ contrast: true, reducedMotion: true });
-    expect(o).toEqual({ speed: 1, control: 'hold', contrast: true, reducedMotion: true });
+    expect(o).toEqual({ speed: 1, control: 'hold', contrast: true, reducedMotion: true, sound: true });
   });
   it('cycles speed 1, 0.75, 0.5 and back', () => {
     const a = nextSpeed(init);
@@ -38,7 +38,7 @@ describe('options', () => {
     expect(serializeOptions(init)).not.toContain('players');
   });
   it('round-trips through the stored text', () => {
-    const o = { speed: 0.5, control: 'switch', contrast: true, reducedMotion: true } as const;
+    const o = { speed: 0.5, control: 'switch', contrast: true, reducedMotion: true, sound: false } as const;
     expect(parseOptions(serializeOptions(o), init)).toEqual(o);
   });
   it('replaces every invalid value with the initial one', () => {
@@ -51,6 +51,15 @@ describe('options', () => {
     expect(parseOptions('{"speed":0.75,"control":"nope","contrast":false}', initial)).toEqual({
       ...initial, speed: 0.75, contrast: false,
     });
+  });
+  it('sound is on by default, toggles, and a stored text without it means on', () => {
+    expect(init.sound).toBe(true);
+    expect(toggleSound(init).sound).toBe(false);
+    expect(soundLabel(init)).toBe('Sound: on');
+    expect(soundLabel(toggleSound(init))).toBe('Sound: off');
+    expect(parseOptions('{"speed":0.5,"control":"hold","contrast":false,"reducedMotion":false}', init).sound).toBe(true);
+    expect(parseOptions('{"sound":false}', init).sound).toBe(false);
+    expect(parseOptions('{"sound":"no"}', init).sound).toBe(true);
   });
   it('works without a usable storage', () => {
     expect(loadOptions(null, init)).toEqual(init);

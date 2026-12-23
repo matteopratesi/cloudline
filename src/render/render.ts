@@ -8,6 +8,10 @@ import type { Control } from '../options/options';
 import { restartReady } from '../game/step';
 import { gateTally, winnerOf, type Balloon, type GameState } from '../game/state';
 import { layout, MIN_FONT, type Layout } from './layout';
+import { formatPoints, TOP_SIZE } from '../scores/board';
+import { drawLeaderboard } from './leaderboard';
+import { drawRowColumns, measureColumns } from './rows';
+import type { Score } from '../scores/score';
 import type { Theme } from './theme';
 
 export interface RenderOptions {
@@ -15,8 +19,12 @@ export interface RenderOptions {
   readonly touch: boolean;
   /** Wall-clock seconds, only for decorative motion on the title. */
   readonly time: number;
-  /** Best score of this session. */
+  /** Best score of today, from the archive. */
   readonly best: number;
+  /** Today's top 10, best first. */
+  readonly board: readonly Score[];
+  /** Ids of the rows saved by the round that just ended. */
+  readonly fresh: ReadonlySet<string>;
   readonly theme: Theme;
   /** Skyline and title clouds stand still. */
   readonly reducedMotion: boolean;
@@ -24,6 +32,12 @@ export interface RenderOptions {
   readonly getReady: boolean;
   /** Chosen control, for the instructions. */
   readonly control: Control;
+  /** The name dialog is open over the score screen. */
+  readonly naming: boolean;
+  /** A demo round is on: a fixed line replaces the level banner. */
+  readonly demo: boolean;
+  /** The leaderboard shown after a demo round. */
+  readonly demoBoard: { readonly title: string; readonly rows: readonly Score[] } | null;
 }
 
 interface View {
@@ -229,7 +243,7 @@ function drawBoxed(ctx: CanvasRenderingContext2D, text: string, x: number, y: nu
   ctx.fillText(text, x, y);
 }
 
-function drawHud(ctx: CanvasRenderingContext2D, state: GameState, lay: Layout, w: number, theme: Theme, control: Control): void {
+function drawHud(ctx: CanvasRenderingContext2D, state: GameState, lay: Layout, w: number, theme: Theme, control: Control, demo: boolean): void {
   const first = state.balloons[0];
   const second = state.balloons[1];
   const size = lay.hudSize;
@@ -239,6 +253,7 @@ function drawHud(ctx: CanvasRenderingContext2D, state: GameState, lay: Layout, w
     ctx.fillRect(0, 0, w, lay.panelH);
   }
   if (first !== undefined && state.phase !== 'title') {
+    const timed = state.phase === 'playing' || state.phase === 'ready';
     const pad = portrait ? Math.max(10, (lay.panelH - size * 2.2) / 2) : 10;
     const text = (t: string, x: number, y: number, sz: number, align: CanvasTextAlign): void => {
       if (portrait) drawText(ctx, t, x, y, sz, align, 'top', '#ffffff', PANEL);
@@ -250,12 +265,12 @@ function drawHud(ctx: CanvasRenderingContext2D, state: GameState, lay: Layout, w
     if (second !== undefined) {
       text(`${second.score}`, w - 12, pad, size, 'right');
       text(`×${second.mult}`, w - 12, pad + size * 1.2, size * 0.8, 'right');
-      text(`${Math.max(0, left)}`, w / 2, pad, size, 'center');
-    } else {
+      if (timed) text(`${Math.max(0, left)}`, w / 2, pad, size, 'center');
+    } else if (timed) {
       text(`${Math.max(0, left)}`, w - 12, pad, size, 'right');
     }
   }
-  if (portrait && (state.phase === 'ready' || state.phase === 'playing')) {
+  if (portrait && !demo && (state.phase === 'ready' || state.phase === 'playing')) {
     const gs = Math.max(MIN_FONT, Math.min(lay.groundH * 0.2, w * 0.07));
     const gy = lay.groundTop + lay.groundH / 2;
     if (second === undefined) {
@@ -267,6 +282,108 @@ function drawHud(ctx: CanvasRenderingContext2D, state: GameState, lay: Layout, w
       ctx.fillRect(w / 2 - 1, lay.groundTop, 2, lay.groundH);
     }
   }
+}
+
+/** Room kept free at the bottom in landscape for the "Options" button (44 px tall, 12 px from the edge). */
+const OPTIONS_RESERVED = 60;
+
+interface OverSizes {
+  readonly hs: number;
+  readonly ms: number;
+  readonly line: number;
+  readonly rs: number;
+  readonly rowH: number;
+  readonly top: number;
+  readonly bottom: number;
+}
+
+/** Sizes of the score screen scaled by `f`; `bottom` is where the restart hint ends. */
+function overSizes(v: View, players: number, f: number): OverSizes {
+  const big = Math.max(MIN_FONT, 9 * v.s);
+  const fit = (n: number): number => Math.max(MIN_FONT, n * f);
+  const hs = fit(Math.min(big * 0.8, v.h * 0.07));
+  const ms = fit(Math.min(4 * v.s, v.h * 0.04, v.w * 0.06));
+  const line = Math.max(MIN_FONT, ms * 0.9);
+  const rs = fit(Math.min(v.h * 0.04, v.w * 0.045, 28));
+  const rowH = rs * 1.4;
+  const top = v.portrait ? v.panelH + 8 : v.h * 0.04 * f;
+  const bottom = top + hs * 1.3 + ms * 1.3 + players * line * 1.3 + ms * 0.3 + TOP_SIZE * rowH + ms * 0.3 + line * 1.3;
+  return { hs, ms, line, rs, rowH, top, bottom };
+}
+
+/** Score screen: result, best of today, gates, today's board and the restart hint, stacked from the top. */
+function drawOver(ctx: CanvasRenderingContext2D, v: View, state: GameState, o: RenderOptions): void {
+  if (state.balloons[0] === undefined) return;
+  const many = state.balloons.length > 1;
+  const win = winnerOf(state.balloons);
+  const cx = v.w / 2;
+  const limit = v.portrait ? v.h : v.h - OPTIONS_RESERVED;
+  const rowsShown = Math.min(TOP_SIZE, o.board.length);
+  let f = 1;
+  let z = overSizes(v, state.balloons.length, f);
+  while (f > 0.3 && z.bottom - (TOP_SIZE - rowsShown) * z.rowH > limit) {
+    f -= 0.05;
+    z = overSizes(v, state.balloons.length, f);
+  }
+  const { hs, ms, line, rs, rowH } = z;
+  const dt = (text: string, y: number, size: number): void =>
+    drawText(ctx, text, cx, y, size, 'center', 'top', v.theme.text, v.theme.textOutline);
+  let y = z.top;
+  const head = many ? (win === null ? 'Draw' : `Player ${win + 1} wins`) : `Score ${formatPoints(state.balloons[0].score)}`;
+  dt(head, y, hs);
+  y += hs * 1.3;
+  if (!o.naming) dt(`Best today ${formatPoints(o.best)}`, y, ms);
+  y += ms * 1.3;
+  state.balloons.forEach((p, i) => {
+    const tally = gateTally(p);
+    const text = many
+      ? `Player ${i + 1}: ${formatPoints(p.score)}   Gates ${tally.clean} / ${tally.passed}`
+      : `Gates ${tally.clean} / ${tally.passed}`;
+    dt(text, y, line);
+    y += line * 1.3;
+  });
+  y += ms * 0.3;
+  const fixed = z.bottom - TOP_SIZE * rowH;
+  const room = Math.max(0, Math.floor((limit - fixed) / rowH));
+  const shown = o.board.map((s, i) => ({ s, rank: i + 1 }));
+  let list = shown;
+  if (shown.length > room) {
+    const isNew = (e: { s: Score }): boolean => o.fresh.has(e.s.id);
+    let slots = Math.max(0, room - shown.filter(isNew).length);
+    list = shown.filter((e) => {
+      if (isNew(e)) return true;
+      if (slots <= 0) return false;
+      slots -= 1;
+      return true;
+    });
+  }
+  if (list.length > 0) {
+    const cols = measureColumns(ctx, list.map((e) => e.s), rs);
+    const marker = rs * 1.3;
+    const bw = Math.min(v.w - 8, cols.total + marker + rs * 1.2);
+    const left = cx - bw / 2;
+    const edge = rs <= 14 ? 1.5 : 3;
+    list.forEach(({ s, rank }, i) => {
+      const top = y + i * rowH;
+      const isNew = o.fresh.has(s.id);
+      ctx.fillStyle = PANEL;
+      ctx.fillRect(left, top, bw, rowH - 3);
+      if (isNew) {
+        ctx.strokeStyle = '#ffd23f';
+        ctx.lineWidth = edge;
+        ctx.strokeRect(left + edge / 2, top + edge / 2, bw - edge, rowH - 3 - edge);
+        ctx.font = `bold ${rs}px system-ui, sans-serif`;
+        ctx.textBaseline = 'middle';
+        ctx.textAlign = 'left';
+        ctx.fillStyle = '#ffd23f';
+        ctx.fillText('\u25BA', left + rs * 0.4, top + (rowH - 3) / 2);
+      }
+      drawRowColumns(ctx, rank, s, cols, left + marker, top + (rowH - 3) / 2, rs, isNew ? '#ffd23f' : '#ffffff');
+    });
+    y += list.length * rowH;
+  }
+  y += ms * 0.3;
+  if (!o.naming && restartReady(state.t, state.idle)) dt(o.touch ? 'Tap to play again' : 'Press to play again', y, line);
 }
 
 function drawOverlay(ctx: CanvasRenderingContext2D, v: View, state: GameState, o: RenderOptions): void {
@@ -282,6 +399,11 @@ function drawOverlay(ctx: CanvasRenderingContext2D, v: View, state: GameState, o
   const start = state.balloons.length > 1
     ? (o.touch ? '1: left side   2: right side' : '1: Space   2: Enter')
     : (o.touch ? 'Tap to play' : 'Press any button');
+  if (o.demoBoard !== null) {
+    const area = { top: v.portrait ? v.panelH + 8 : v.h * 0.04, bottomReserve: v.portrait ? 0 : 60, opaque: false };
+    drawLeaderboard(ctx, { title: o.demoBoard.title, rows: o.demoBoard.rows, fresh: new Set(), selected: null, hint: null, empty: '' }, v.w, v.h, area);
+    return;
+  }
   switch (state.phase) {
     case 'title':
       if (v.portrait) {
@@ -302,28 +424,14 @@ function drawOverlay(ctx: CanvasRenderingContext2D, v: View, state: GameState, o
     case 'ready':
       dt('Get ready', cx, cy - mid, big * 0.8, 'center', 'middle');
       break;
-    case 'over': {
-      const b = state.balloons[0];
-      if (b === undefined) break;
-      const many = state.balloons.length > 1;
-      const win = winnerOf(state.balloons);
-      const head = many ? (win === null ? 'Draw' : `Player ${win + 1} wins`) : `Score ${b.score}`;
-      dt(head, cx, cy - big, big * 0.8, 'center', 'middle');
-      dt(`Best today ${o.best}`, cx, cy - mid * 0.1, mid, 'center', 'middle');
-      state.balloons.forEach((p, i) => {
-        const tally = gateTally(p);
-        const line = many
-          ? `Player ${i + 1}: ${p.score}   Gates ${tally.clean} / ${tally.passed}`
-          : `Gates ${tally.clean} / ${tally.passed}`;
-        dt(line, cx, cy + mid * (1.3 + i * 1.2), mid, 'center', 'middle');
-      });
-      if (restartReady(state.t, state.idle)) dt(again, cx, cy + mid * (many ? 4.3 : 3), small, 'center', 'middle');
+    case 'over':
+      drawOver(ctx, v, state, o);
       break;
-    }
     case 'playing':
       if (o.getReady) dt('Get ready', cx, cy - mid, big * 0.8, 'center', 'middle');
+      else if (o.demo) dt(o.touch ? 'Demo. Tap to play' : 'Demo. Press any button', cx, v.portrait ? v.oy + FIELD_H * v.s * 0.12 : v.h / 6, mid, 'center', 'middle');
       else if (state.t - (state.level - 1) * LEVEL_SECONDS < LEVEL_BANNER_SECONDS) {
-        dt(`Level ${state.level}`, cx, v.h / 6, big * 0.8, 'center', 'middle');
+        dt(`Level ${state.level}`, cx, v.portrait ? v.oy + FIELD_H * v.s * 0.12 : v.h / 6, big * 0.8, 'center', 'middle');
       }
       break;
   }
@@ -362,6 +470,6 @@ export function render(ctx: CanvasRenderingContext2D, state: GameState, w: numbe
   }
   const many = state.balloons.length > 1;
   state.balloons.forEach((b, i) => drawBalloon(ctx, v, b, held[i] === true && state.phase === 'playing', i, many));
-  drawHud(ctx, state, lay, w, o.theme, o.control);
+  if (o.demoBoard === null) drawHud(ctx, state, lay, w, o.theme, o.control, o.demo);
   drawOverlay(ctx, v, state, o);
 }

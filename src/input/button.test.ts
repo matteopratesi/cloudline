@@ -62,33 +62,56 @@ describe('padsByPlayer', () => {
 });
 
 describe('readPads', () => {
-  const pad = (index: number, down: boolean, connected = true) => ({ index, connected, buttons: [{ pressed: down }] });
+  const pad = (index: number, down: boolean | boolean[], connected = true) => ({
+    index, connected, buttons: (Array.isArray(down) ? down : [down]).map((pressed) => ({ pressed })),
+  });
   it('a new press is up to down of the same pad', () => {
     let r = readPads(EMPTY_PADS, [pad(0, false)], 1);
-    expect(r.presses).toEqual([false]);
+    expect(r.presses).toEqual([0]);
     r = readPads(r.memory, [pad(0, true)], 1);
-    expect(r.presses).toEqual([true]);
+    expect(r.presses).toEqual([1]);
     expect(r.held).toEqual([true]);
     r = readPads(r.memory, [pad(0, true)], 1);
-    expect(r.presses).toEqual([false]);
+    expect(r.presses).toEqual([0]);
   });
   it('a pad that disconnects does not make the other one press again', () => {
     let r = readPads(EMPTY_PADS, [pad(0, false), pad(1, false)], 2);
     r = readPads(r.memory, [pad(0, false), pad(1, true)], 2);
-    expect(r.presses).toEqual([false, true]);
+    expect(r.presses).toEqual([0, 1]);
     r = readPads(r.memory, [pad(0, false, false), pad(1, true)], 2);
     expect(r.held).toEqual([true, false]);
-    expect(r.presses).toEqual([false, false]);
+    expect(r.presses).toEqual([0, 0]);
   });
-  it('after reset a pad already down is ignored until released', () => {
-    let mem = resetPads([pad(0, true)]);
-    let r = readPads(mem, [pad(0, true)], 1);
-    expect(r.held).toEqual([false]);
-    expect(r.presses).toEqual([false]);
-    r = readPads(r.memory, [pad(0, false)], 1);
-    r = readPads(r.memory, [pad(0, true)], 1);
+  it('a second button counts while the first is still down', () => {
+    let r = readPads(EMPTY_PADS, [pad(0, [false, false])], 1);
+    r = readPads(r.memory, [pad(0, [true, false])], 1);
+    expect(r.presses).toEqual([1]);
+    r = readPads(r.memory, [pad(0, [true, true])], 1);
+    expect(r.presses).toEqual([1]);
     expect(r.held).toEqual([true]);
-    expect(r.presses).toEqual([true]);
-    mem = r.memory;
+    r = readPads(r.memory, [pad(0, [true, true])], 1);
+    expect(r.presses).toEqual([0]);
+  });
+  it('several buttons in the same read all count', () => {
+    const r = readPads(EMPTY_PADS, [pad(0, [true, true, true])], 1);
+    expect(r.presses).toEqual([3]);
+  });
+  it('two pads with one player: both presses count', () => {
+    const r = readPads(EMPTY_PADS, [pad(0, true), pad(1, true)], 1);
+    expect(r.presses).toEqual([2]);
+    const two = readPads(EMPTY_PADS, [pad(0, true), pad(1, [false, true])], 2);
+    expect(two.presses).toEqual([1, 1]);
+  });
+  it('after reset a button already down is ignored until released', () => {
+    const mem = resetPads([pad(0, [true, false])]);
+    let r = readPads(mem, [pad(0, [true, false])], 1);
+    expect(r.held).toEqual([false]);
+    expect(r.presses).toEqual([0]);
+    r = readPads(r.memory, [pad(0, [true, true])], 1);
+    expect(r.held).toEqual([true]);
+    expect(r.presses).toEqual([1]);
+    r = readPads(r.memory, [pad(0, [false, true])], 1);
+    r = readPads(r.memory, [pad(0, [true, true])], 1);
+    expect(r.presses).toEqual([1]);
   });
 });

@@ -11,6 +11,7 @@ export interface Options {
   readonly control: Control;
   readonly contrast: boolean;
   readonly reducedMotion: boolean;
+  readonly sound: boolean;
 }
 
 export interface Preferences {
@@ -20,7 +21,7 @@ export interface Preferences {
 
 /** Initial options: the system preferences decide contrast and motion. */
 export function initialOptions(prefs: Preferences): Options {
-  return { speed: 1, control: 'hold', contrast: prefs.contrast, reducedMotion: prefs.reducedMotion };
+  return { speed: 1, control: 'hold', contrast: prefs.contrast, reducedMotion: prefs.reducedMotion, sound: true };
 }
 
 /** Preferences of the system; anything that goes wrong means "no preference". */
@@ -44,6 +45,7 @@ export const nextSpeed = (o: Options): Options => ({ ...o, speed: cycle(SPEEDS, 
 export const nextControl = (o: Options): Options => ({ ...o, control: cycle(CONTROLS, o.control) });
 export const toggleContrast = (o: Options): Options => ({ ...o, contrast: !o.contrast });
 export const toggleReducedMotion = (o: Options): Options => ({ ...o, reducedMotion: !o.reducedMotion });
+export const toggleSound = (o: Options): Options => ({ ...o, sound: !o.sound });
 
 /** Reads stored text; every field that is not valid falls back to the initial one. */
 export function parseOptions(raw: string | null, initial: Options): Options {
@@ -63,11 +65,12 @@ export function parseOptions(raw: string | null, initial: Options): Options {
     control,
     contrast: typeof d.contrast === 'boolean' ? d.contrast : initial.contrast,
     reducedMotion: typeof d.reducedMotion === 'boolean' ? d.reducedMotion : initial.reducedMotion,
+    sound: typeof d.sound === 'boolean' ? d.sound : initial.sound,
   };
 }
 
 export const serializeOptions = (o: Options): string =>
-  JSON.stringify({ speed: o.speed, control: o.control, contrast: o.contrast, reducedMotion: o.reducedMotion });
+  JSON.stringify({ speed: o.speed, control: o.control, contrast: o.contrast, reducedMotion: o.reducedMotion, sound: o.sound });
 
 export type StorageLike = Pick<Storage, 'getItem' | 'setItem'>;
 
@@ -102,6 +105,7 @@ export const speedLabel = (o: Options): string => `Speed: ${Math.round(o.speed *
 export const controlLabel = (o: Options): string => `Control: ${o.control === 'hold' ? 'hold' : 'press to switch'}`;
 export const contrastLabel = (o: Options): string => `High contrast: ${o.contrast ? 'on' : 'off'}`;
 export const motionLabel = (o: Options): string => `Reduced motion: ${o.reducedMotion ? 'on' : 'off'}`;
+export const soundLabel = (o: Options): string => `Sound: ${o.sound ? 'on' : 'off'}`;
 
 /** Players are not stored: they apply from the next game. */
 export type Players = 1 | 2;

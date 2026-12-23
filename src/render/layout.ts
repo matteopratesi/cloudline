@@ -2,7 +2,7 @@
 import { BALLOON_SCREEN_X, FIELD_H, MIN_VIEW_W } from '../game/config';
 
 export const PORTRAIT_VIEW_W = 80;
-export const PORTRAIT_BALLOON_X = 18;
+export const PORTRAIT_BALLOON_X = 20;
 export const MIN_FONT = 14;
 /** Least height, in pixels, of the panel and of the ground in portrait. */
 export const MIN_BAND_PX = 110;
