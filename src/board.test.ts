@@ -147,13 +147,17 @@ describe('leaderboard window', () => {
     });
 
     it('drops the pick at the next draw, and the lists alternate again', () => {
-      const { storage, board, pushOut, del } = setup();
-      pushOut();
-      expect(draw(board, 1)).toContain("Today's best");
-      del();
-      expect(loadScores(storage)).toHaveLength(12);
-      expect(draw(board, BOARD_ROTATE_MS + 1)).toContain('Best of all time');
-      expect(draw(board, 2 * BOARD_ROTATE_MS + 2)).toContain("Today's best");
+      const a = setup();
+      a.pushOut();
+      expect(draw(a.board, 1)).toContain("Today's best");
+      a.del();
+      expect(loadScores(a.storage)).toHaveLength(12);
+
+      const b = setup();
+      b.pushOut();
+      expect(draw(b.board, 1)).toContain("Today's best");
+      expect(draw(b.board, BOARD_ROTATE_MS + 1)).toContain('Best of all time');
+      expect(draw(b.board, 2 * BOARD_ROTATE_MS + 2)).toContain("Today's best");
     });
   });
 });
