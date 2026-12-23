@@ -28,7 +28,6 @@ Method: [METHODOLOGY.md](METHODOLOGY.md). How it was built with Junie: [AI_SHOWC
 One screen and one button are enough.
 
 - **Network:** once the page is loaded, it does not use the network. For a booth without internet, run `npm ci` and `npm run build` on that PC while it is online, then `npm run preview` at the booth.
-
 - Open the game with `?booth=1` and go full screen with F11. Options start from the system values and are not read from or saved in the browser; the leaderboard is still saved. The browser context menu (right click, long press) is off.
 - For a second screen, open `?board=1` in the same browser on that screen: it alternates today's and the all-time top 10 every 10 s, updates by itself and marks new rows for 10 s. There is no game, menu or sound in that window.
 - Click once on the page when you open it, so the sound works: a gamepad alone does not unlock the audio.

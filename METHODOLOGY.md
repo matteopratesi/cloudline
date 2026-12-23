@@ -4,7 +4,7 @@
 
 A booth needs a game of a few minutes for people who are waiting. It must be understood without a tutorial, survive continuous use and reset itself. There is one control for a queue of different people.
 
-Someone who uses a single button often can play a game but cannot reach its menus, its options or the name entry on a leaderboard. That is where the project starts.
+People who play with a single button can often play the game itself, but not reach its menus, its options or the name entry on a leaderboard. That is where the project starts.
 
 ## The idea
 
@@ -33,7 +33,7 @@ The public list is at [Game accessibility guidelines](https://gameaccessibilityg
 
 | Guideline | In Cloudline |
 |---|---|
-| Simple controls, fit for a single button | Every key, click, touch or gamepad button counts as the button |
+| Simple controls, fit for a single button | Any ordinary key, click, touch or gamepad button counts as the button ([exceptions](README.md#controls)) |
 | An alternative to holding | The "press to switch" control |
 | Adjustable speed | 100, 75 or 50%, also in the middle of a round |
 | Adjustable contrast | A high contrast theme, on by itself if the system asks |
@@ -51,7 +51,7 @@ A player who goes slower stays in the same leaderboard, with "75%" or "50%" next
 
 ## How it was checked
 
-- 148 automatic tests, among them a reference pilot that clears at least 99% of the gates on 100 courses.
+- 149 automatic tests, among them a reference pilot that clears at least 99% of the gates a round can reach, over 100 courses.
 - The endurance run.
 - Runs in Chrome at PC size and at phone size.
 - Gamepads were only simulated.

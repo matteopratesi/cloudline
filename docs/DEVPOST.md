@@ -4,7 +4,7 @@ Play online: https://matteopratesi.github.io/cloudline/
 
 ## Inspiration
 
-A booth game has one control for a queue of different people. Someone who uses a single button often can play a game but cannot reach its menus, its options or the name entry on a leaderboard. I wanted a game where the button does everything, the menu and the name included.
+A booth game has one control for a queue of different people. People who play with a single button can often play the game itself, but not reach its menus, its options or the name entry on a leaderboard. I wanted a game where the button does everything, the menu and the name included.
 
 ## What it does
 
@@ -24,13 +24,13 @@ It took 8 Junie tasks, 22 commits and 3 pull requests, on 22 December 2026, for 
 
 ## Challenges I ran into
 
-- A menu and a signature that work with one button.
+- A menu and a name entry that work with one button.
 - Two players on the same course without covering each other.
 - A leaderboard kept in step between two windows without a server.
 
 ## Accomplishments that I'm proud of
 
-- 148 automatic tests, among them a reference pilot that clears at least 99% of the gates on 100 courses.
+- 149 automatic tests, among them a reference pilot that clears at least 99% of the gates a round can reach, over 100 courses.
 - An endurance run of 207 rounds in 8 minutes, with memory between 1.2 and 2.1 MB.
 - Everything runs in the browser with no server, and the leaderboard is saved in the browser.
 
