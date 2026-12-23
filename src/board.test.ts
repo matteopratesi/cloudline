@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it } from 'vitest';
 import { BOARD_ROTATE_MS, HIGHLIGHT_MS, createBoard } from './board';
+import { leaderboardLayout } from './render/leaderboard';
 import { localDay, type Score } from './scores/score';
 import { SCORES_KEY, loadScores, type KeyValueStorage } from './scores/store';
 
@@ -114,21 +115,45 @@ describe('leaderboard window', () => {
     expect(draw(edit.board, 5)).not.toContain('B');
   });
 
-  it('drops the pick when the row leaves the list', () => {
-    const storage = memory([make('a', 300), make('b', 200)]);
-    const { target, fire } = fakeTarget();
-    const { canvas, click } = fakeCanvas();
-    const board = createBoard(canvas, storage, () => NOW, target, true);
-    draw(board, 0);
-    click(800 * 0.04 + 44 * 1.5 + 20 + 40);
-    storage.data = JSON.stringify([make('a', 300)]);
-    fire('storage', { key: SCORES_KEY });
-    fire('keydown', { key: 'Delete', preventDefault: () => undefined });
-    expect(loadScores(storage).map((s) => s.id)).toEqual(['a']);
-    storage.data = JSON.stringify([make('a', 300), make('b', 200)]);
-    fire('storage', { key: SCORES_KEY });
-    draw(board, 1);
-    fire('keydown', { key: 'Delete', preventDefault: () => undefined });
-    expect(loadScores(storage)).toHaveLength(2);
+  describe('a picked row pushed out of the top ten', () => {
+    const rowY = (i: number): number => {
+      const lay = leaderboardLayout(1000, 800, { top: 800 * 0.04, bottomReserve: 0, opaque: true }, true);
+      return lay.rowsTop + (i + 0.5) * lay.rowH;
+    };
+    const ten = Array.from({ length: 10 }, (_, i) => make(`r${i}`, 1000 - i * 10));
+    const higher = [make('h1', 2000), make('h2', 2100)];
+
+    const setup = () => {
+      const storage = memory(ten);
+      const { target, fire } = fakeTarget();
+      const { canvas, click } = fakeCanvas();
+      const board = createBoard(canvas, storage, () => NOW, target, true);
+      draw(board, 0);
+      click(rowY(9));
+      const pushOut = (): void => {
+        storage.data = JSON.stringify([...ten, ...higher]);
+        fire('storage', { key: SCORES_KEY });
+      };
+      const del = (): void => fire('keydown', { key: 'Delete', preventDefault: () => undefined });
+      return { storage, board, pushOut, del };
+    };
+
+    it('removes nothing when Delete comes before the next draw', () => {
+      const { storage, pushOut, del } = setup();
+      pushOut();
+      del();
+      expect(loadScores(storage)).toHaveLength(12);
+      expect(loadScores(storage).some((s) => s.id === 'r9')).toBe(true);
+    });
+
+    it('drops the pick at the next draw, and the lists alternate again', () => {
+      const { storage, board, pushOut, del } = setup();
+      pushOut();
+      expect(draw(board, 1)).toContain("Today's best");
+      del();
+      expect(loadScores(storage)).toHaveLength(12);
+      expect(draw(board, BOARD_ROTATE_MS + 1)).toContain('Best of all time');
+      expect(draw(board, 2 * BOARD_ROTATE_MS + 2)).toContain("Today's best");
+    });
   });
 });
