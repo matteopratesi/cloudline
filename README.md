@@ -2,6 +2,12 @@
 
 Hold any button to rise. Let go to sink. Forty-five seconds among the rooftops and the clouds.
 
+The whole game, menu and name included, is played with one button.
+
+Play online: https://matteopratesi.github.io/cloudline/
+
+Method: [METHODOLOGY.md](METHODOLOGY.md). How it was built with Junie: [AI_SHOWCASE.md](AI_SHOWCASE.md).
+
 ## How to play
 
 - Fly the balloon through the gates between the buildings and the clouds. Each clean gate scores points.
@@ -17,6 +23,18 @@ Hold any button to rise. Let go to sink. Forty-five seconds among the rooftops a
 - Touch
 - Any gamepad button
 
+## At the booth
+
+One screen and one button are enough.
+
+- **Network:** once the page is loaded, it does not use the network. For a booth without internet, run `npm ci` and `npm run build` on that PC while it is online, then `npm run preview` at the booth.
+- Open the game with `?booth=1` and go full screen with F11. Options start from the system values and are not read from or saved in the browser; the leaderboard is still saved. The browser context menu (right click, long press) is off.
+- For a second screen, open `?board=1` in the same browser on that screen: it alternates today's and the all-time top 10 every 10 s, updates by itself and marks new rows for 10 s. There is no game, menu or sound in that window.
+- Click once on the page when you open it, so the sound works: a gamepad alone does not unlock the audio.
+- After 20 s on the title with no input a demo plays one round with one player, mute, and shows today's board for 10 s (the all-time one if today is empty, nothing if both are). Any press ends it at once and does nothing else until the button is released; Esc and "Options" end it and open the menu. The demo is also on without `?booth=1`, and never touches the archive.
+- Options reset by themselves (initial values, one player) when the score screen goes back to the title for inactivity and when the demo starts; whoever plays again at once keeps their options. A menu left open for 30 s without input closes, resets and returns to the title, even in the middle of a round.
+- To remove a name, open `?board=1&edit=1` on the second screen: click the row, press Delete or Backspace; Esc leaves it.
+
 ## Accessibility
 
 Press the **Options** button (always visible: bottom centre in landscape, bottom of the top panel in portrait, under the time) or **Escape** to open the options menu; the game pauses while it is open. Changes show at once and are saved in the browser.
@@ -31,6 +49,8 @@ Press the **Options** button (always visible: bottom centre in landscape, bottom
 Tab, Enter and Space work as on any page. Closing the menu in the middle of a round gives one second of "Get ready".
 
 **With one button only:** on the title, release the button within 1.5 s to start the game. Hold it for 1.5 s to open the menu in scanning mode: the focus moves to the next entry every 1.5 s, and any press (keyboard, gamepad, touch outside the entries) activates the focused one. Use "Close" to go back.
+
+Limits: the game is drawn on a canvas and has no screen reader support. The size of the texts cannot be changed.
 
 ## Two players
 
@@ -50,36 +70,32 @@ The score screen shows today's top 10; rows just saved have a frame and a ► ma
 
 The data is in the browser's `localStorage` under `cloudline-scores-v1` (at most 500 entries) and stays on that PC.
 
-## At the booth
-
-One screen and one button are enough.
-
-- Open the game with `?booth=1` and go full screen with F11. Options start from the system values and are not read from or saved in the browser; the leaderboard is still saved. The browser context menu (right click, long press) is off.
-- For a second screen, open `?board=1` in the same browser on that screen: it alternates today's and the all-time top 10 every 10 s, updates by itself and marks new rows for 10 s. There is no game, menu or sound in that window.
-- Click once on the page when you open it, so the sound works: a gamepad alone does not unlock the audio.
-- After 20 s on the title with no input a demo plays one round with one player, mute, and shows today's board for 10 s (the all-time one if today is empty, nothing if both are). Any press ends it at once and does nothing else until the button is released; Esc and "Options" end it and open the menu. The demo is also on without `?booth=1`, and never touches the archive.
-- Options reset by themselves (initial values, one player) when the score screen goes back to the title for inactivity and when the demo starts; whoever plays again at once keeps their options. A menu left open for 30 s without input closes, resets and returns to the title, even in the middle of a round.
-- To remove a name, open `?board=1&edit=1` on the second screen: click the row, press Delete or Backspace; Esc leaves it.
-
-## Endurance run
-
-`?soak=1` plays demos one after another, 20 times faster, with no waits, mute and without writing to the archive. A box shows the games played, the time per frame and the memory.
-
-## Run locally
+## Development
 
 Requires Node 26.
 
 ```sh
 npm ci
 npm run dev
+npm run typecheck
 npm test
 npm run build
 ```
 
-## Status
+### Endurance run
 
-Complete: accessibility options, two players, sounds, a local leaderboard, demo and booth mode, a leaderboard window and an endurance run.
+`?soak=1` plays demos one after another, 20 times faster, with no waits, mute and without writing to the archive. A box shows the games played, the time per frame and the memory.
+
+Result: 207 rounds in 8 minutes, memory between 1.2 and 2.1 MB, about 0.5 ms of work per frame from start to end.
+
+## How it was built
+
+Junie wrote all the code, tests and documentation in this repository, from written task specs. I chose the idea, decided the open design questions and approved every merge.
+Junie ran from the command line.
+Details: [AI_SHOWCASE.md](AI_SHOWCASE.md).
 
 ## License
 
-Apache-2.0
+Copyright 2026 Matteo Pratesi. Apache-2.0, see [LICENSE](LICENSE) and [NOTICE](NOTICE).
+
+Cloudline is an independent entry to the Cloud9 x JetBrains "Sky's The Limit" hackathon. It is not affiliated with, endorsed or sponsored by Cloud9 or JetBrains.
