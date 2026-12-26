@@ -21,6 +21,8 @@ export const GAP_END = 28;
 export const MARGIN = 6;
 export const REACH_FACTOR = 0.35;
 export const COURSE_LENGTH = ROUND_SECONDS * (SPEED_START + SPEED_END) / 2 + 200;
+// Where a normal round ends: the start x plus the distance covered in ROUND_SECONDS.
+export const NORMAL_REACH_X = START_X + ROUND_SECONDS * (SPEED_START + SPEED_END) / 2;
 export const STAR_R = 2;
 export const GATE_POINTS = 10;
 export const STAR_POINTS = 5;

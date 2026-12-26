@@ -187,3 +187,14 @@ describe('booth rules', () => {
     expect(menuAbandoned(idle)).toBe(true);
   });
 });
+
+describe('demo cutoff', () => {
+  it('moves to the board at 44.99999999999873 s', () => {
+    const run = fresh();
+    run.demo = { ...createDemo(), stage: 'round' };
+    run.state = { ...createState(1, 1), phase: 'playing', t: 44.99999999999873 };
+    tick(run, false);
+    expect(run.demo.stage).toBe('board');
+    expect(run.state.phase).toBe('over');
+  });
+});

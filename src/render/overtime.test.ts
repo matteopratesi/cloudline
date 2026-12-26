@@ -56,3 +56,35 @@ describe('overtime on screen', () => {
     expect(texts).toContain('×5');
   });
 });
+
+describe('stars after overtime', () => {
+  function starFills(starX: number): number {
+    let fills = 0;
+    let style: unknown = null;
+    const noop = (): void => undefined;
+    const theme = themeFor(false);
+    const target: Record<string, unknown> = {
+      measureText: (t: string) => ({ width: t.length * 10 }),
+      createLinearGradient: () => ({ addColorStop: noop }),
+      fill: () => { if (style === theme.star) fills++; },
+    };
+    const ctx = new Proxy(target, {
+      get: (t, k: string) => t[k] ?? noop,
+      set: (t, k: string, v) => { if (k === 'fillStyle') style = v; t[k] = v; return true; },
+    }) as unknown as CanvasRenderingContext2D;
+    const base = createState(1, 2);
+    const state: GameState = {
+      ...base, phase: 'over', t: 3, x: 1730,
+      course: { ...base.course, stars: [{ x: starX, y: 45 }] },
+      balloons: base.balloons.map((b, i) => ({ ...b, landed: true, starsTaken: [i === 0] })),
+    };
+    render(ctx, state, 1280, 720, [false, false], options({ theme }));
+    return fills;
+  }
+  it('hides a star past 45 s taken by only the first balloon', () => {
+    expect(starFills(1740)).toBe(0);
+  });
+  it('still shows a star before 45 s taken by only the first balloon', () => {
+    expect(starFills(1710)).toBe(1);
+  });
+});

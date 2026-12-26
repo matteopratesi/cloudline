@@ -2,7 +2,7 @@
 import { ROUND_SECONDS } from './game/config';
 import { pilotHeld } from './game/pilot';
 import { createState, type GameState } from './game/state';
-import { step } from './game/step';
+import { EPS, step } from './game/step';
 import { topAllTime, topToday } from './scores/board';
 import type { Score } from './scores/score';
 
@@ -85,7 +85,7 @@ export function advanceDemo(demo: Demo, state: GameState, input: DemoInput, dt: 
   if (current.stage !== 'idle' && input.down) return title('pressed', true);
   if (current.stage === 'round') {
     // The demo never goes into overtime: a round still playing at ROUND_SECONDS is closed.
-    if (state.phase === 'playing' && state.t >= ROUND_SECONDS) state = { ...state, phase: 'over', t: 0, idle: 0 };
+    if (state.phase === 'playing' && state.t >= ROUND_SECONDS - EPS) state = { ...state, phase: 'over', t: 0, idle: 0 };
     if (state.phase !== 'over') {
       return { demo: current, state, held: [state.phase === 'playing' && pilotHeld(state, 0)], advance: true, started: false, ended: null };
     }

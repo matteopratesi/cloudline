@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import {
   CLOUD_CIRCLES, CLOUD_CORNER, CLOUD_H, CLOUD_HALF_W, FIELD_H, GATE_WIDTH, LEVEL_BANNER_SECONDS,
-  LEVEL_SECONDS, OVERTIME_BANNER_SECONDS, PLAYER_GAP, ROUND_SECONDS, STAR_R,
+  LEVEL_SECONDS, NORMAL_REACH_X, OVERTIME_BANNER_SECONDS, PLAYER_GAP, ROUND_SECONDS, STAR_R,
 } from '../game/config';
 import type { Cloud, Rect } from '../game/course';
 import type { Control } from '../options/options';
@@ -472,7 +472,12 @@ export function render(ctx: CanvasRenderingContext2D, state: GameState, w: numbe
     }
     state.course.stars.forEach((st, i) => {
       const flying = state.balloons.filter((b) => !b.landed);
-      if ((flying.length > 0 ? flying : state.balloons).every((b) => b.starsTaken[i] === true)) return;
+      if (flying.length > 0) {
+        if (flying.every((b) => b.starsTaken[i] === true)) return;
+      } else if (st.x > NORMAL_REACH_X ? state.balloons.some((b) => b.starsTaken[i] === true) : state.balloons.every((b) => b.starsTaken[i] === true)) {
+        // Nobody flies: a star past the normal reach stays hidden if any balloon took it.
+        return;
+      }
       if (sx(v, st.x) < -STAR_R * s || sx(v, st.x) > w + STAR_R * s) return;
       drawStar(ctx, v, sx(v, st.x), sy(v, st.y), STAR_R * s);
     });

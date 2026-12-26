@@ -7,7 +7,7 @@ import {
 import { generateCourse, type Cloud, type Course, type Gate, type Rect } from './course';
 import { createBalloon, type Balloon, type GameState, type StepInput } from './state';
 
-const EPS = 1e-9;
+export const EPS = 1e-9;
 
 export const speedAt = (t: number): number =>
   t <= ROUND_SECONDS ? SPEED_START + (SPEED_END - SPEED_START) * (t / ROUND_SECONDS) : SPEED_END + OVERTIME_ACCEL * (t - ROUND_SECONDS);
