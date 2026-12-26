@@ -53,7 +53,7 @@ Without overtime, perfect rounds all ended between about 1,900 and 2,300 points,
 
 ## How it was checked
 
-- 162 automatic tests, among them a reference pilot that clears at least 99% of the gates a round can reach, over 100 courses.
+- 165 automatic tests, among them a reference pilot that clears at least 99% of the gates a round can reach, over 100 courses.
 - The endurance run.
 - Runs in Chrome at PC size and at phone size.
 - Gamepads were only simulated.

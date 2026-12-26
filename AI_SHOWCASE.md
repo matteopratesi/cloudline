@@ -4,7 +4,7 @@ This is the case study for the Best AI-Powered Workflow Story bonus, and an expl
 
 ## In short
 
-9 Junie tasks, 24 commits, 4 pull requests, 162 tests. At least 5.71 dollars of JetBrains AI credits (see the note under the table).
+10 Junie tasks, 25 commits, 4 pull requests, 165 tests. At least 5.89 dollars of JetBrains AI credits (see the note under the table).
 
 Junie wrote all the code and tests in this repository, from written task specs. I chose the idea, decided the open design questions and approved every merge. Every task was checked before it was pushed: typecheck, tests and build, and a run in the browser for anything visible.
 
@@ -24,8 +24,8 @@ One command per task, headless. The task spec was the text of the task. Each run
 | 1 | One-button flight, generated course, three levels, score | 2 | 5 | 0.96 |
 | 2 | Options, one-button menu, two players, portrait view | 2 | 7 | 1.58 |
 | 3 | Sounds, leaderboard with names, demo, booth mode, second screen, endurance run | 4 | 10 | 2.83 |
-| 4 | Overtime | 1 | 2 | 0.35 |
-| Total | | 9 | 24 | 5.71 |
+| 4 | Overtime | 2 | 3 | 0.53 |
+| Total | | 10 | 25 | 5.89 |
 
 Costs are rounded, as Junie reported them. One task of phase 1 stopped and was continued with `--resume`; the cost of the stopped part is not recorded. These documents and one test come from a later task and are not in the table.
 

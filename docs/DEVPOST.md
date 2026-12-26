@@ -20,7 +20,7 @@ How the game answers the brief, and the comparison with the Game accessibility g
 
 Junie wrote all the code and tests in this repository, from written task specs. I chose the idea, decided the open design questions and approved every merge.
 
-It took 9 Junie tasks, 24 commits and 4 pull requests. Junie ran from the command line. The details are in [AI_SHOWCASE.md](https://github.com/matteopratesi/cloudline/blob/main/AI_SHOWCASE.md).
+It took 10 Junie tasks, 25 commits and 4 pull requests. Junie ran from the command line. The details are in [AI_SHOWCASE.md](https://github.com/matteopratesi/cloudline/blob/main/AI_SHOWCASE.md).
 
 ## Challenges I ran into
 
@@ -30,7 +30,7 @@ It took 9 Junie tasks, 24 commits and 4 pull requests. Junie ran from the comman
 
 ## Accomplishments that I'm proud of
 
-- 162 automatic tests, among them a reference pilot that clears at least 99% of the gates a round can reach, over 100 courses.
+- 165 automatic tests, among them a reference pilot that clears at least 99% of the gates a round can reach, over 100 courses.
 - An endurance run of 207 rounds in 8 minutes, with memory between 1.2 and 2.1 MB.
 - Everything runs in the browser with no server, and the leaderboard is saved in the browser.
 
