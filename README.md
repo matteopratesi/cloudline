@@ -15,6 +15,7 @@ Method: [METHODOLOGY.md](METHODOLOGY.md). How it was built with Junie: [AI_SHOWC
 - Collect the stars on the way for extra points.
 - Every three clean gates in a row raise your multiplier, up to ×5.
 - Hitting a building or a cloud is not game over: you lose your multiplier and streak, and the balloon is briefly invulnerable.
+- Reach the end at ×5 and you fly on in overtime: faster, with narrower gaps, until the first hit or for 45 more seconds.
 
 ## Controls
 
@@ -43,7 +44,7 @@ Press the **Options** button (always visible: bottom centre in landscape, bottom
 - **Control:** hold to rise, or press to switch (every press flips between rising and sinking).
 - **High contrast:** black sky, yellow buildings, white clouds, cyan stars. Starts on if the system asks for more contrast.
 - **Reduced motion:** the far skyline and the title clouds stand still. Starts on if the system asks for reduced motion.
-- **Sound:** on or off (on at the start). Short synthesized effects for the start, clean gates (higher with the multiplier), stars, hits, level changes, the end of the round and the menu focus. There is no shortcut key, because every key makes the balloon fly.
+- **Sound:** on or off (on at the start). Short synthesized effects for the start, clean gates (higher with the multiplier), stars, hits, level changes, overtime, the end of the round and the menu focus. There is no shortcut key, because every key makes the balloon fly.
 - **Players:** 1 or 2 (not saved; changing it during a round returns to the title).
 
 Tab, Enter and Space work as on any page. Closing the menu in the middle of a round gives one second of "Get ready".
@@ -60,7 +61,7 @@ Choose "Players: 2" in the menu. Both balloons fly the same course, player 2 a l
 - **Touch and mouse:** the left half of the screen is player 1, the right half is player 2; several fingers work together.
 - **Gamepad:** the first connected pad is player 1, the second is player 2.
 
-The higher score wins; equal scores are a draw.
+In overtime a player below ×5 is out, and the other flies on. The higher score wins; equal scores are a draw.
 
 ## Leaderboard
 
@@ -90,7 +91,7 @@ Result: 207 rounds in 8 minutes, memory between 1.2 and 2.1 MB, about 0.5 ms of 
 
 ## How it was built
 
-Junie wrote all the code, tests and documentation in this repository, from written task specs. I chose the idea, decided the open design questions and approved every merge.
+Junie wrote all the code and tests in this repository, from written task specs. I chose the idea, decided the open design questions and approved every merge.
 Junie ran from the command line.
 Details: [AI_SHOWCASE.md](AI_SHOWCASE.md).
 

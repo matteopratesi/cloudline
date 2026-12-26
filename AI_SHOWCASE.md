@@ -4,9 +4,9 @@ This is the case study for the Best AI-Powered Workflow Story bonus, and an expl
 
 ## In short
 
-All the code was written in one day, 22 December 2026: 8 Junie tasks, 22 commits, 3 pull requests, 149 tests. At least 5.36 dollars of JetBrains AI credits (see the note under the table).
+10 Junie tasks, 25 commits, 4 pull requests, 165 tests. At least 5.89 dollars of JetBrains AI credits (see the note under the table).
 
-Junie wrote all the code, tests and documentation in this repository, from written task specs. I chose the idea, decided the open design questions and approved every merge. Every task was checked before it was pushed: typecheck, tests and build, and a run in the browser for anything visible.
+Junie wrote all the code and tests in this repository, from written task specs. I chose the idea, decided the open design questions and approved every merge. Every task was checked before it was pushed: typecheck, tests and build, and a run in the browser for anything visible.
 
 ## JetBrains tools
 
@@ -24,13 +24,14 @@ One command per task, headless. The task spec was the text of the task. Each run
 | 1 | One-button flight, generated course, three levels, score | 2 | 5 | 0.96 |
 | 2 | Options, one-button menu, two players, portrait view | 2 | 7 | 1.58 |
 | 3 | Sounds, leaderboard with names, demo, booth mode, second screen, endurance run | 4 | 10 | 2.83 |
-| Total | | 8 | 22 | 5.36 |
+| 4 | Overtime | 2 | 3 | 0.53 |
+| Total | | 10 | 25 | 5.89 |
 
 Costs are rounded, as Junie reported them. One task of phase 1 stopped and was continued with `--resume`; the cost of the stopped part is not recorded. These documents and one test come from a later task and are not in the table.
 
 ## Numbers before code
 
-Climb, sink, gaps and clouds were tuned with a simulation on 200 courses before the tasks that wrote them. The spec carried the values, and Junie tuned nothing. This is the lesson of the previous project, [Shotcaller](https://github.com/matteopratesi/shotcaller), where tuning by trial and error inside a task had been the highest cost. Some parts also come from Shotcaller, adapted: the build tools, the synthesizer, the leaderboard storage and the box of the endurance run.
+Climb, sink, gaps and clouds were tuned with a simulation on 200 courses before the tasks that wrote them, and overtime with simulated players of different skill. The spec carried the values, and Junie tuned nothing. This is the lesson of the previous project, [Shotcaller](https://github.com/matteopratesi/shotcaller), where tuning by trial and error inside a task had been the highest cost. Some parts also come from Shotcaller, adapted: the build tools, the synthesizer, the leaderboard storage and the box of the endurance run.
 
 ## What the tests did not see
 
@@ -47,7 +48,7 @@ The spec asked to keep the leaderboard in memory. So a name removed from the sec
 
 ## Where I decided
 
-I discarded two cloud designs before the white ones. I chose the balloon, the round without game over and the single leaderboard.
+I discarded two cloud designs before the white ones. I chose the balloon, the round without game over and the single leaderboard. I also played the finished game and found its ceiling: perfect rounds all ended near the same score. Overtime comes from there.
 
 ## How to repeat it
 

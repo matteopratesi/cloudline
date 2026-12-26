@@ -252,7 +252,10 @@ function advance(): void {
     state = step({ ...state, nextSeed }, { held: frameDemo.held, pressed: [false] }, STEP_SECONDS);
     return;
   }
-  if (demo.stage === 'board') return;
+  if (demo.stage === 'board') {
+    state = frameDemo.state;
+    return;
+  }
   if (demo.locked) raw.fill(0);
   const prev = state;
   let pressed = raw.some((n) => n > 0);

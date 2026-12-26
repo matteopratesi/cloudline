@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import {
   CLOUD_CIRCLES, CLOUD_CORNER, CLOUD_H, CLOUD_HALF_W, FIELD_H, GATE_WIDTH, LEVEL_BANNER_SECONDS,
-  LEVEL_SECONDS, PLAYER_GAP, ROUND_SECONDS, STAR_R,
+  LEVEL_SECONDS, NORMAL_REACH_X, OVERTIME_BANNER_SECONDS, PLAYER_GAP, ROUND_SECONDS, STAR_R,
 } from '../game/config';
 import type { Cloud, Rect } from '../game/course';
 import type { Control } from '../options/options';
@@ -260,14 +260,18 @@ function drawHud(ctx: CanvasRenderingContext2D, state: GameState, lay: Layout, w
       else drawBoxed(ctx, t, x, y, sz, align);
     };
     text(`${first.score}`, 12, pad, size, 'left');
-    text(`×${first.mult}`, 12, pad + size * 1.2, size * 0.8, 'left');
+    const multText = (b: Balloon): string => (second !== undefined && b.landed && state.phase === 'playing' ? 'Out' : `×${b.mult}`);
+    text(multText(first), 12, pad + size * 1.2, size * 0.8, 'left');
+    const overtime = state.phase === 'playing' && state.t >= ROUND_SECONDS;
+    const clock = overtime ? `+${Math.floor(state.t - ROUND_SECONDS)}` : null;
     const left = state.phase === 'playing' ? Math.ceil(ROUND_SECONDS - state.t) : state.phase === 'ready' ? ROUND_SECONDS : 0;
+    const shown = clock ?? `${Math.max(0, left)}`;
     if (second !== undefined) {
       text(`${second.score}`, w - 12, pad, size, 'right');
-      text(`×${second.mult}`, w - 12, pad + size * 1.2, size * 0.8, 'right');
-      if (timed) text(`${Math.max(0, left)}`, w / 2, pad, size, 'center');
+      text(multText(second), w - 12, pad + size * 1.2, size * 0.8, 'right');
+      if (timed) text(shown, w / 2, pad, size, 'center');
     } else if (timed) {
-      text(`${Math.max(0, left)}`, w - 12, pad, size, 'right');
+      text(shown, w - 12, pad, size, 'right');
     }
   }
   if (portrait && !demo && (state.phase === 'ready' || state.phase === 'playing')) {
@@ -430,7 +434,11 @@ function drawOverlay(ctx: CanvasRenderingContext2D, v: View, state: GameState, o
     case 'playing':
       if (o.getReady) dt('Get ready', cx, cy - mid, big * 0.8, 'center', 'middle');
       else if (o.demo) dt(o.touch ? 'Demo. Tap to play' : 'Demo. Press any button', cx, v.portrait ? v.oy + FIELD_H * v.s * 0.12 : v.h / 6, mid, 'center', 'middle');
-      else if (state.t - (state.level - 1) * LEVEL_SECONDS < LEVEL_BANNER_SECONDS) {
+      else if (state.t >= ROUND_SECONDS && state.t - ROUND_SECONDS < OVERTIME_BANNER_SECONDS) {
+        const by = v.portrait ? v.oy + FIELD_H * v.s * 0.12 : v.h / 6;
+        dt('Overtime', cx, by, big * 0.8, 'center', 'middle');
+        dt('One hit ends it', cx, by + big * 0.8, mid, 'center', 'middle');
+      } else if (state.t - (state.level - 1) * LEVEL_SECONDS < LEVEL_BANNER_SECONDS) {
         dt(`Level ${state.level}`, cx, v.portrait ? v.oy + FIELD_H * v.s * 0.12 : v.h / 6, big * 0.8, 'center', 'middle');
       }
       break;
@@ -463,13 +471,22 @@ export function render(ctx: CanvasRenderingContext2D, state: GameState, w: numbe
       drawCloud(ctx, v, c);
     }
     state.course.stars.forEach((st, i) => {
-      if (state.balloons.every((b) => b.starsTaken[i] === true)) return;
+      const flying = state.balloons.filter((b) => !b.landed);
+      if (flying.length > 0) {
+        if (flying.every((b) => b.starsTaken[i] === true)) return;
+      } else if (st.x > NORMAL_REACH_X ? state.balloons.some((b) => b.starsTaken[i] === true) : state.balloons.every((b) => b.starsTaken[i] === true)) {
+        // Nobody flies: a star past the normal reach stays hidden if any balloon took it.
+        return;
+      }
       if (sx(v, st.x) < -STAR_R * s || sx(v, st.x) > w + STAR_R * s) return;
       drawStar(ctx, v, sx(v, st.x), sy(v, st.y), STAR_R * s);
     });
   }
   const many = state.balloons.length > 1;
-  state.balloons.forEach((b, i) => drawBalloon(ctx, v, b, held[i] === true && state.phase === 'playing', i, many));
+  state.balloons.forEach((b, i) => {
+    if (many && b.landed && state.phase === 'playing') return;
+    drawBalloon(ctx, v, b, held[i] === true && state.phase === 'playing', i, many);
+  });
   if (o.demoBoard === null) drawHud(ctx, state, lay, w, o.theme, o.control, o.demo);
   drawOverlay(ctx, v, state, o);
 }

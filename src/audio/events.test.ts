@@ -44,4 +44,10 @@ describe('soundEvents', () => {
     const n = withB(withB(p, 0, { cleanGates: 1, mult: 2 }), 1, { cleanGates: 1, mult: 2 });
     expect(soundEvents(p, n)).toEqual(['gate2']);
   });
+  it('level once when overtime begins and never after', () => {
+    const at = (t: number): GameState => ({ ...base(), t, level: 3 });
+    expect(soundEvents(at(44.99), at(45))).toEqual(['level']);
+    expect(soundEvents(at(45), at(45.01))).toEqual([]);
+    expect(soundEvents(at(50), at(50.01))).toEqual([]);
+  });
 });

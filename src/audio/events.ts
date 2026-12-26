@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import { MULT_MAX } from '../game/config';
+import { MULT_MAX, ROUND_SECONDS } from '../game/config';
 import type { Balloon, GameState } from '../game/state';
 
 export type SoundId =
@@ -25,6 +25,7 @@ export function soundEvents(prev: GameState, next: GameState): SoundId[] {
     if (next.balloons.some((b, i) => count(b.starsTaken) > count(prev.balloons[i]?.starsTaken ?? []))) add('star');
     if (next.balloons.some((b, i) => prev.balloons[i] !== undefined && hitsOf(b) > hitsOf(prev.balloons[i] as Balloon))) add('hit');
     if (next.phase === 'playing' && next.level > prev.level) add('level');
+    if (next.phase === 'playing' && prev.t < ROUND_SECONDS && next.t >= ROUND_SECONDS) add('level');
     if (next.phase === 'over') add('over');
   }
   return ids;

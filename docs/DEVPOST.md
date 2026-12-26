@@ -8,7 +8,7 @@ A booth game has one control for a queue of different people. People who play wi
 
 ## What it does
 
-Cloudline is a balloon game for one button. Hold it and the balloon rises; let go and it sinks. A round lasts 45 seconds, with three levels inside it and a new course every time. A hit is not game over: it costs the multiplier and the streak. The tutorial is one line: "Hold to rise. Let go to sink."
+Cloudline is a balloon game for one button. Hold it and the balloon rises; let go and it sinks. A round lasts 45 seconds, with three levels inside it and a new course every time. A hit is not game over: it costs the multiplier and the streak. Finish at ×5 and overtime begins: faster and narrower, until the first hit. The tutorial is one line: "Hold to rise. Let go to sink."
 
 The same button opens the options (held for 1.5 s), picks entries by scanning and signs the score with a nickname. Two players can race on the same screen. After 20 seconds on the title a demo starts, and `?booth=1` puts the options back by itself. A leaderboard runs on a second screen, with no network.
 
@@ -18,9 +18,9 @@ How the game answers the brief, and the comparison with the Game accessibility g
 
 ## How I built it
 
-Junie wrote all the code, tests and documentation in this repository, from written task specs. I chose the idea, decided the open design questions and approved every merge.
+Junie wrote all the code and tests in this repository, from written task specs. I chose the idea, decided the open design questions and approved every merge.
 
-It took 8 Junie tasks, 22 commits and 3 pull requests, on 22 December 2026, for at least 5.36 dollars of JetBrains AI credits. Junie ran from the command line. The details are in [AI_SHOWCASE.md](https://github.com/matteopratesi/cloudline/blob/main/AI_SHOWCASE.md).
+It took 10 Junie tasks, 25 commits and 4 pull requests. Junie ran from the command line. The details are in [AI_SHOWCASE.md](https://github.com/matteopratesi/cloudline/blob/main/AI_SHOWCASE.md).
 
 ## Challenges I ran into
 
@@ -30,13 +30,13 @@ It took 8 Junie tasks, 22 commits and 3 pull requests, on 22 December 2026, for 
 
 ## Accomplishments that I'm proud of
 
-- 149 automatic tests, among them a reference pilot that clears at least 99% of the gates a round can reach, over 100 courses.
+- 165 automatic tests, among them a reference pilot that clears at least 99% of the gates a round can reach, over 100 courses.
 - An endurance run of 207 rounds in 8 minutes, with memory between 1.2 and 2.1 MB.
 - Everything runs in the browser with no server, and the leaderboard is saved in the browser.
 
 ## What I learned
 
-Numbers measured before the code help. Climb, sink, gaps and clouds were tuned with a simulation on 200 courses, and the spec carried the values. Some defects passed with all tests green and showed up only in the browser, such as a lost quick tap and balloons that covered each other.
+Numbers measured before the code help. Climb, sink, gaps and clouds were tuned with a simulation on 200 courses, and the spec carried the values. Some defects passed with all tests green and showed up only in the browser, such as a lost quick tap and balloons that covered each other. The first playtest found a ceiling: perfect rounds all ended near the same score. Overtime fixed it.
 
 ## What's next for Cloudline
 

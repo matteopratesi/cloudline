@@ -19,6 +19,8 @@ export interface Balloon {
   /** Hits on the clouds up in the sky, parallel to `course.extraClouds`. */
   readonly hitClouds: readonly boolean[];
   readonly starsTaken: readonly boolean[];
+  /** Overtime: the balloon has landed and no longer moves. */
+  readonly landed: boolean;
 }
 
 export interface GameState {
@@ -55,6 +57,7 @@ export function createBalloon(course: Course): Balloon {
     hitGates: course.gates.map(() => false),
     hitClouds: course.extraClouds.map(() => false),
     starsTaken: course.stars.map(() => false),
+    landed: false,
   };
 }
 
