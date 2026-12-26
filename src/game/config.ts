@@ -46,3 +46,14 @@ export const CLOUD_CIRCLES: readonly { readonly dx: number; readonly dy: number;
   { dx: 0.5, dy: -8.5, r: 6.5 },
   { dx: 6.5, dy: -6, r: 4.5 },
 ];
+/** Longest overtime, in seconds. */
+export const OVERTIME_SECONDS = 45;
+/** Overtime speed gain, in units/s per second. */
+export const OVERTIME_ACCEL = 2;
+/** Gap at the end of the overtime ramp. */
+export const OVERTIME_GAP_END = 18;
+/** Seconds of overtime to reach `OVERTIME_GAP_END`. */
+export const OVERTIME_GAP_SECONDS = 30;
+export const OVERTIME_BANNER_SECONDS = 2;
+/** Whole path: the round plus the ground covered in a full overtime from `SPEED_END`. */
+export const TOTAL_LENGTH = COURSE_LENGTH + SPEED_END * OVERTIME_SECONDS + OVERTIME_ACCEL * OVERTIME_SECONDS ** 2 / 2;

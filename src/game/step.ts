@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import {
-  BALLOON_R, CLOUD_CIRCLES, CLOUD_H, CLOUD_HALF_W, FIELD_H, GATE_POINTS, INVULNERABLE_SECONDS, LEVELS, LEVEL_SECONDS, LIFT, MULT_MAX, OVER_LOCK_SECONDS, OVER_QUIET_SECONDS,
+  BALLOON_R, CLOUD_CIRCLES, CLOUD_H, CLOUD_HALF_W, FIELD_H, GATE_POINTS, INVULNERABLE_SECONDS, LEVELS, LEVEL_SECONDS, LIFT, MULT_MAX, OVERTIME_ACCEL, OVERTIME_SECONDS, OVER_LOCK_SECONDS, OVER_QUIET_SECONDS,
   OVER_TO_TITLE_SECONDS, PLAYER_GAP, READY_SECONDS, ROUND_SECONDS, SINK, SPEED_END, SPEED_START, STAR_POINTS, STAR_R,
   START_X, STREAK_FOR_MULT, VMAX,
 } from './config';
@@ -9,7 +9,8 @@ import { createBalloon, type Balloon, type GameState, type StepInput } from './s
 
 const EPS = 1e-9;
 
-export const speedAt = (t: number): number => SPEED_START + (SPEED_END - SPEED_START) * (t / ROUND_SECONDS);
+export const speedAt = (t: number): number =>
+  t <= ROUND_SECONDS ? SPEED_START + (SPEED_END - SPEED_START) * (t / ROUND_SECONDS) : SPEED_END + OVERTIME_ACCEL * (t - ROUND_SECONDS);
 
 const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v));
 
@@ -47,6 +48,7 @@ function startRound(state: GameState): GameState {
 }
 
 function flyBalloon(b: Balloon, held: boolean, course: Course, x: number, dt: number): Balloon {
+  if (b.landed) return b;
   let vy = clamp(b.vy + (held ? -LIFT : SINK) * dt, -VMAX, VMAX);
   let y = b.y + vy * dt;
   if (y <= BALLOON_R || y >= FIELD_H - BALLOON_R) {
@@ -100,7 +102,7 @@ function flyBalloon(b: Balloon, held: boolean, course: Course, x: number, dt: nu
       score += STAR_POINTS * mult;
     }
   }
-  return { y, vy, score, mult, streak, invuln, cleanGates, nextGate, hitGates, hitClouds, starsTaken };
+  return { y, vy, score, mult, streak, invuln, cleanGates, nextGate, hitGates, hitClouds, starsTaken, landed: b.landed };
 }
 
 /** Advances the game by dt seconds; pure and deterministic. */
@@ -115,10 +117,15 @@ export function step(state: GameState, input: StepInput, dt: number): GameState 
     }
     case 'playing': {
       const x = state.x + speedAt(state.t) * dt;
-      const balloons = state.balloons.map((b, i) => flyBalloon(b, input.held[i] === true, state.course, x - PLAYER_GAP * i, dt));
       const t = state.t + dt;
-      if (t >= ROUND_SECONDS - EPS) return { ...state, x, balloons, phase: 'over', t: 0, idle: 0 };
-      return { ...state, x, balloons, t, level: levelAt(t) };
+      const flown = state.balloons.map((b, i) => flyBalloon(b, input.held[i] === true, state.course, x - PLAYER_GAP * i, dt));
+      const overtime = t >= ROUND_SECONDS - EPS;
+      const balloons = overtime ? flown.map((b) => (b.mult < MULT_MAX ? { ...b, landed: true } : b)) : flown;
+      if (!overtime) return { ...state, x, balloons, t, level: levelAt(t) };
+      if (balloons.every((b) => b.landed) || t >= ROUND_SECONDS + OVERTIME_SECONDS - EPS) {
+        return { ...state, x, balloons, phase: 'over', t: 0, idle: 0 };
+      }
+      return { ...state, x, balloons, t, level: LEVELS };
     }
     case 'over': {
       const t = state.t + dt;

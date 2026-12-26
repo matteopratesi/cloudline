@@ -2,11 +2,11 @@
 import { describe, expect, it } from 'vitest';
 import {
   BALLOON_R, CLOUD_HALF_W, FIELD_H, GATE_POINTS, GATE_WIDTH, INVULNERABLE_SECONDS, OVER_LOCK_SECONDS, OVER_QUIET_SECONDS, OVER_TO_TITLE_SECONDS,
-  READY_SECONDS, ROUND_SECONDS, START_Y, STAR_POINTS,
+  MULT_MAX, OVERTIME_SECONDS, READY_SECONDS, ROUND_SECONDS, START_Y, STAR_POINTS,
 } from './config';
 import type { Cloud, Course, Gate } from './course';
 import { createState, gateTally, winnerOf, type GameState, type StepInput } from './state';
-import { cloudHit, restartReady, step } from './step';
+import { cloudHit, restartReady, speedAt, step } from './step';
 
 const DT = 1 / 60;
 const NONE: StepInput = { held: [false], pressed: [false] };
@@ -262,5 +262,52 @@ describe('restartReady', () => {
     expect(restartReady(1.9, 1)).toBe(false);
     expect(restartReady(2, 0.5)).toBe(false);
     expect(restartReady(2, 0.6)).toBe(true);
+  });
+});
+
+describe('overtime', () => {
+  const overtime = (mults: number[]): GameState => {
+    const s = withCourse(createState(1, mults.length), []);
+    return {
+      ...s, phase: 'playing', t: ROUND_SECONDS + 0.5, level: 3,
+      balloons: s.balloons.map((b, i) => ({ ...b, mult: mults[i] as number, score: 100 + i })),
+    };
+  };
+  const blocker = (s: GameState): GameState => withCourse(s, [gateAt(s.x - 5, 10, 3)]);
+
+  it('speeds up after ROUND_SECONDS', () => {
+    expect(speedAt(45)).toBe(45);
+    expect(speedAt(55)).toBe(65);
+  });
+  it('keeps playing at x5 and ends at x4', () => {
+    const a = step({ ...overtime([MULT_MAX]), t: ROUND_SECONDS - DT / 2 }, NONE, DT);
+    expect(a.phase).toBe('playing');
+    expect(a.level).toBe(3);
+    expect(a.t).toBeGreaterThanOrEqual(ROUND_SECONDS);
+    const b = step({ ...overtime([4]), t: ROUND_SECONDS - DT / 2 }, NONE, DT);
+    expect(b.phase).toBe('over');
+  });
+  it('ends on a hit and keeps the score', () => {
+    const s = step(blocker(overtime([MULT_MAX])), NONE, DT);
+    expect(s.phase).toBe('over');
+    expect(s.balloons[0]?.score).toBe(100);
+  });
+  it('ends at the overtime limit without hits', () => {
+    const s = run(overtime([MULT_MAX]), NONE, OVERTIME_SECONDS - 0.5 - 0.1);
+    expect(s.phase).toBe('playing');
+    expect(run(s, NONE, 0.2).phase).toBe('over');
+  });
+  it('lands the player under x5 while the other keeps flying', () => {
+    let s = step(overtime([MULT_MAX, 4]), NONE, DT);
+    expect(s.phase).toBe('playing');
+    expect(s.balloons[1]?.landed).toBe(true);
+    expect(s.balloons[0]?.landed).toBe(false);
+    const y = s.balloons[1]?.y;
+    s = run(s, { held: [false, false], pressed: [false, false] }, 1);
+    expect(s.balloons[1]?.y).toBe(y);
+    expect(s.balloons[1]?.score).toBe(101);
+    expect(s.phase).toBe('playing');
+    s = step(blocker(s), { held: [false, false], pressed: [false, false] }, DT);
+    expect(s.phase).toBe('over');
   });
 });
