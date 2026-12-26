@@ -16,9 +16,9 @@ Timing and anticipation. The balloon has inertia, so the player presses before t
 
 ## How it answers the category
 
-- Rounds of 45 seconds.
+- Rounds of 45 seconds, plus up to 45 of overtime for those who finish at ×5.
 - No tutorial: "Hold to rise. Let go to sink."
-- No game over: a hit costs the multiplier and the streak.
+- No game over: a hit costs the multiplier and the streak. Only overtime ends on a hit.
 - Three levels in the same round.
 - A new course every time.
 - A two-player challenge on the same screen.
@@ -49,10 +49,12 @@ This does not cover the whole list. Screen readers, for example, are not support
 
 A player who goes slower stays in the same leaderboard, with "75%" or "50%" next to the score. A separate leaderboard would split apart the very people who use the options.
 
+Without overtime, perfect rounds all ended between about 1,900 and 2,300 points, and the difference was only the stars on the course. Overtime gets faster and narrower until the first hit, so the top of the leaderboard depends on the player.
+
 ## How it was checked
 
-- 149 automatic tests, among them a reference pilot that clears at least 99% of the gates a round can reach, over 100 courses.
+- 162 automatic tests, among them a reference pilot that clears at least 99% of the gates a round can reach, over 100 courses.
 - The endurance run.
 - Runs in Chrome at PC size and at phone size.
 - Gamepads were only simulated.
-- No playtest with people.
+- A first playtest with two people. A good player soon reached the highest score, and overtime comes from there.
